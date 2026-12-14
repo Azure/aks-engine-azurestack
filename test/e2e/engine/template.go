@@ -80,11 +80,6 @@ type Config struct {
 	LinuxMobyURL                     string `envconfig:"LINUX_MOBY_URL"`
 	LinuxRuncURL                     string `envconfig:"LINUX_RUNC_URL"`
 	WindowsProvisioningScriptsURL    string `envconfig:"WINDOWS_PROVISIONING_SCRIPTS_URL" default:""`
-	ArcClientID                      string `envconfig:"ARC_CLIENT_ID" default:""`
-	ArcClientSecret                  string `envconfig:"ARC_CLIENT_SECRET" default:""`
-	ArcSubscriptionID                string `envconfig:"ARC_SUBSCRIPTION_ID" default:""`
-	ArcLocation                      string `envconfig:"ARC_LOCATION" default:""`
-	ArcTenantID                      string `envconfig:"ARC_TENANT_ID" default:""`
 	RunVMSSNodePrototype             bool   `envconfig:"RUN_VMSS_NODE_PROTOTYPE" default:"false"`
 	Eth0MTU                          int    `envconfig:"ETH0_MTU"`
 
@@ -325,54 +320,6 @@ func Build(cfg *config.Config, masterSubnetID string, agentSubnetIDs []string, i
 		}
 		prop.OrchestratorProfile.KubernetesConfig.ControllerManagerConfig["--horizontal-pod-autoscaler-downscale-stabilization"] = "30s"
 		prop.OrchestratorProfile.KubernetesConfig.ControllerManagerConfig["--horizontal-pod-autoscaler-cpu-initialization-period"] = "30s"
-	}
-
-	if len(prop.OrchestratorProfile.KubernetesConfig.Addons) > 0 {
-		for _, addon := range prop.OrchestratorProfile.KubernetesConfig.Addons {
-			if addon.Name == common.AzureArcOnboardingAddonName && to.Bool(addon.Enabled) {
-				if addon.Config == nil {
-					addon.Config = make(map[string]string)
-				}
-				if addon.Config["tenantID"] == "" {
-					if config.ArcTenantID != "" {
-						addon.Config["tenantID"] = config.ArcTenantID
-					} else {
-						addon.Config["tenantID"] = config.TenantID
-					}
-				}
-				if addon.Config["subscriptionID"] == "" {
-					if config.ArcSubscriptionID != "" {
-						addon.Config["subscriptionID"] = config.ArcSubscriptionID
-					} else {
-						addon.Config["subscriptionID"] = config.SubscriptionID
-					}
-				}
-				if addon.Config["clientID"] == "" {
-					if config.ArcClientID != "" {
-						addon.Config["clientID"] = config.ArcClientID
-					} else {
-						addon.Config["clientID"] = config.ClientID
-					}
-				}
-				if addon.Config["clientSecret"] == "" {
-					if config.ArcClientSecret != "" {
-						addon.Config["clientSecret"] = config.ArcClientSecret
-					} else {
-						addon.Config["clientSecret"] = config.ClientSecret
-					}
-				}
-				if addon.Config["location"] == "" {
-					if config.ArcLocation != "" {
-						addon.Config["location"] = config.ArcLocation
-					} else {
-						addon.Config["location"] = "eastus"
-					}
-				}
-				addon.Config["clusterName"] = cfg.Name
-				addon.Config["resourceGroup"] = fmt.Sprintf("%s-arc", cfg.Name) // set to config.Name once Arc is supported in all regions
-				break
-			}
-		}
 	}
 
 	if config.CustomHyperKubeImage != "" {

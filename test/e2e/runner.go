@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Azure/aks-engine-azurestack/pkg/api/common"
-	"github.com/Azure/aks-engine-azurestack/pkg/helpers/to"
 	"github.com/Azure/aks-engine-azurestack/test/e2e/azure"
 	"github.com/Azure/aks-engine-azurestack/test/e2e/config"
 	"github.com/Azure/aks-engine-azurestack/test/e2e/engine"
@@ -294,15 +292,6 @@ func teardown() {
 		for _, rg := range rgs {
 			log.Printf("Deleting Group: %s\n", rg)
 			acct.DeleteGroup(rg, false)
-		}
-		// Delete once we reuse the cluster group for the connectedCluster resource
-		for _, addon := range eng.ClusterDefinition.Properties.OrchestratorProfile.KubernetesConfig.Addons {
-			if addon.Name == common.AzureArcOnboardingAddonName && to.Bool(addon.Enabled) &&
-				addon.Config["resourceGroup"] != "" &&
-				addon.Config["location"] != "" {
-				log.Printf("Deleting Arc Group: %s\n", fmt.Sprintf("%s-arc", cfg.Name))
-				acct.DeleteGroup(fmt.Sprintf("%s-arc", cfg.Name), false)
-			}
 		}
 	}
 }

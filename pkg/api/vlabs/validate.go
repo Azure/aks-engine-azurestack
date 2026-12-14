@@ -952,10 +952,8 @@ func (a *Properties) validateAddons(isUpdate bool) error {
 							"The pod security standards will be enforced by the built-in PodSecurity admission controller instead. " +
 							"See https://github.com/Azure/aks-engine-azurestack/blob/master/docs/topics/pod-security.md")
 					}
-				case common.AzureArcOnboardingAddonName:
-					if err := addon.validateArcAddonConfig(); err != nil {
-						return err
-					}
+				case "azure-arc-onboarding":
+					return errors.New("The azure-arc-onboarding addon has been removed. Remove it from your cluster configuration and use Azure CLI to connect the cluster to Azure Arc: https://learn.microsoft.com/azure/azure-arc/kubernetes/quickstart-connect-cluster")
 				case common.ReschedulerAddonName:
 					if isUpdate {
 						log.Warnf("The rescheduler addon has been deprecated and disabled, it will be removed during this update")
@@ -2135,38 +2133,6 @@ func (a *Properties) validateAzureStackSupport() error {
 				return errors.Errorf("agentPoolProfiles[%s].availabilityProfile should be set to '%s' on Azure Stack clouds", pool.Name, AvailabilitySet)
 			}
 		}
-	}
-	return nil
-}
-
-func (a *KubernetesAddon) validateArcAddonConfig() error {
-	if a.Config == nil {
-		a.Config = make(map[string]string)
-	}
-	err := []string{}
-	if a.Config["location"] == "" {
-		err = append(err, "azure-arc-onboarding addon configuration must have a 'location' property")
-	}
-	if a.Config["tenantID"] == "" {
-		err = append(err, "azure-arc-onboarding addon configuration must have a 'tenantID' property")
-	}
-	if a.Config["subscriptionID"] == "" {
-		err = append(err, "azure-arc-onboarding addon configuration must have a 'subscriptionID' property")
-	}
-	if a.Config["resourceGroup"] == "" {
-		err = append(err, "azure-arc-onboarding addon configuration must have a 'resourceGroup' property")
-	}
-	if a.Config["clusterName"] == "" {
-		err = append(err, "azure-arc-onboarding addon configuration must have a 'clusterName' property")
-	}
-	if a.Config["clientID"] == "" {
-		err = append(err, "azure-arc-onboarding addon configuration must have a 'clientID' property")
-	}
-	if a.Config["clientSecret"] == "" {
-		err = append(err, "azure-arc-onboarding addon configuration must have a 'clientSecret' property")
-	}
-	if len(err) > 0 {
-		return errors.New(strings.Join(err, "; "))
 	}
 	return nil
 }

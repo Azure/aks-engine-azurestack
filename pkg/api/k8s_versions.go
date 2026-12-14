@@ -47,7 +47,6 @@ const (
 	csiSecretsStoreProviderAzureImageReference        string = "oss/azure/secrets-store/provider-azure:0.0.12"
 	csiSecretsStoreDriverImageReference               string = "oss/kubernetes-csi/secrets-store/driver:v0.0.19"
 	clusterProportionalAutoscalerImageReference       string = "mcr.microsoft.com/oss/kubernetes/autoscaler/cluster-proportional-autoscaler:1.8.5"
-	azureArcOnboardingImageReference                  string = "arck8sonboarding.azurecr.io/arck8sonboarding:v0.1.0"
 	azureKMSProviderImageReference                    string = "k8s/kms/keyvault:v0.0.10"
 )
 
@@ -1134,7 +1133,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.34":
@@ -1218,7 +1216,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.33":
@@ -1302,7 +1299,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.32":
@@ -1386,7 +1382,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.31":
@@ -1470,7 +1465,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.30":
@@ -1553,7 +1547,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.29":
@@ -1636,7 +1629,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.28":
@@ -1719,7 +1711,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.27":
@@ -1802,7 +1793,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.26":
@@ -1885,7 +1875,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.25":
@@ -1968,7 +1957,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.24":
@@ -2051,7 +2039,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.23":
@@ -2134,7 +2121,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.22":
@@ -2217,7 +2203,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.21":
@@ -2300,7 +2285,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.20":
@@ -2383,7 +2367,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.19":
@@ -2466,7 +2449,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.18":
@@ -2549,7 +2531,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.17":
@@ -2630,7 +2611,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.16":
@@ -2707,7 +2687,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
 			common.CSISecretsStoreProviderAzureContainerName:  csiSecretsStoreProviderAzureImageReference,
 			common.CSISecretsStoreDriverContainerName:         csiSecretsStoreDriverImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.15":
@@ -2780,7 +2759,6 @@ func getK8sVersionComponents(version, kubernetesImageBaseType string, overrides 
 			"gchighthreshold":                                 strconv.Itoa(DefaultKubernetesGCHighThreshold),
 			"gclowthreshold":                                  strconv.Itoa(DefaultKubernetesGCLowThreshold),
 			common.NVIDIADevicePluginAddonName:                nvidiaDevicePluginImageReference,
-			common.AzureArcOnboardingAddonName:                azureArcOnboardingImageReference,
 			common.AzureKMSProviderComponentName:              azureKMSProviderImageReference,
 		}
 	case "1.14":

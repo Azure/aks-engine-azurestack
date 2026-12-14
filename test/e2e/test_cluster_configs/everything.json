@@ -58,13 +58,6 @@
 						{
 							"name": "node-problem-detector",
 							"enabled": true
-						},
-						{
-							"name": "azure-arc-onboarding",
-							"enabled": true,
-							"config": {
-								"location": "eastus"
-							}
 						}
 					],
 					"components": [
