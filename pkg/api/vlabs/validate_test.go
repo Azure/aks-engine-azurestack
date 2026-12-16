@@ -5712,7 +5712,7 @@ func TestValidateRemovedAzureArcOnboardingAddon(t *testing.T) {
 					},
 				}
 				var expected error
-				if enabled {
+				if enabled && !isUpdate {
 					expected = errors.New("The azure-arc-onboarding addon has been removed. Remove it from your cluster configuration and use Azure CLI to connect the cluster to Azure Arc: https://learn.microsoft.com/azure/azure-arc/kubernetes/quickstart-connect-cluster")
 				}
 				if err := p.validateAddons(isUpdate); !helpers.EqualError(err, expected) {
@@ -5720,5 +5720,27 @@ func TestValidateRemovedAzureArcOnboardingAddon(t *testing.T) {
 				}
 			})
 		}
+	}
+
+}
+
+func TestValidateRemovedAzureArcOnboardingAddonIgnoresLegacyConfigOnUpdate(t *testing.T) {
+	p := &Properties{
+		OrchestratorProfile: &OrchestratorProfile{
+			KubernetesConfig: &KubernetesConfig{
+				Addons: []KubernetesAddon{
+					{
+						Name:    "azure-arc-onboarding",
+						Enabled: to.BoolPtr(true),
+						Mode:    "legacy",
+						Data:    "not base64",
+						Config:  map[string]string{"location": "eastus"},
+					},
+				},
+			},
+		},
+	}
+	if err := p.validateAddons(true); err != nil {
+		t.Errorf("expected retired addon to be ignored on update, got: %v", err)
 	}
 }

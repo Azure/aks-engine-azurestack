@@ -4,6 +4,8 @@
 package api
 
 import (
+	"slices"
+
 	"github.com/Azure/aks-engine-azurestack/pkg/api/common"
 	"github.com/Azure/aks-engine-azurestack/pkg/api/vlabs"
 	"github.com/Azure/aks-engine-azurestack/pkg/helpers"
@@ -230,6 +232,11 @@ func convertVLabsOrchestratorProfile(vp *vlabs.Properties, api *OrchestratorProf
 	if vlabscs.KubernetesConfig != nil {
 		api.KubernetesConfig = &KubernetesConfig{}
 		convertVLabsKubernetesConfig(vlabscs.KubernetesConfig, api.KubernetesConfig)
+		if isUpdate {
+			api.KubernetesConfig.Addons = slices.DeleteFunc(api.KubernetesConfig.Addons, func(addon KubernetesAddon) bool {
+				return addon.Name == "azure-arc-onboarding"
+			})
+		}
 	}
 	setVlabsKubernetesDefaults(vp, api)
 

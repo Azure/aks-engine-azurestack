@@ -832,6 +832,9 @@ func (a *Properties) validateAddons(isUpdate bool) error {
 			}
 		}
 		for _, addon := range a.OrchestratorProfile.KubernetesConfig.Addons {
+			if isUpdate && addon.Name == "azure-arc-onboarding" {
+				continue
+			}
 			if addon.Data != "" {
 				if len(addon.Config) > 0 || len(addon.Containers) > 0 {
 					return errors.New("Config and containers should be empty when addon.Data is specified")

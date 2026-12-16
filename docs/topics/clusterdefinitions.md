@@ -132,7 +132,8 @@ $ aks-engine-azurestack get-versions
 | [csi-secrets-store](../../examples/addons/csi-secrets-store/README.md)                                    | false                                                                                                                                                                                 | as many as linux agent nodes    | Integrates secrets stores (Azure keyvault) via a [Container Storage Interface (CSI)](https://kubernetes-csi.github.io/docs/) volume. (Note: this addon is no longer maintained. We recommend using [the official helm chart](https://github.com/Azure/secrets-store-csi-driver-provider-azure/tree/master/charts/csi-secrets-store-provider-azure#installing-the-chart) to install and maintain secrets-store-csi on your aks-engine-azurestack cluster.)                                                                                                                                    |
 
 The `azure-arc-onboarding` addon has been removed because its onboarding image is deprecated.
-To connect a cluster to Azure Arc using Azure CLI, or migrate an existing configuration, see [Azure Arc onboarding](../../examples/addons/azure-arc-onboarding/README.md).
+Upgrade and scale operations automatically exclude it from the loaded API model without blocking the operation; they do not automatically disconnect Azure Arc or clean up previously deployed resources.
+For manual cleanup, disconnection, and reconnection using supported Azure Arc tooling, see [Azure Arc onboarding](../../examples/addons/azure-arc-onboarding/README.md).
 
 To give a bit more info on the `addons` property: We've tried to expose the basic bits of data that allow useful configuration of these cluster features. Here are some example usage patterns that will unpack what `addons` provide:
 
