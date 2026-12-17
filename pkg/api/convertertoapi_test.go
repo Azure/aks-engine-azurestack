@@ -4,6 +4,8 @@
 package api
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/davecgh/go-spew/spew"
@@ -13,6 +15,59 @@ import (
 	"github.com/Azure/aks-engine-azurestack/pkg/helpers/to"
 	"github.com/google/go-cmp/cmp"
 )
+
+func TestConvertVLabsContainerServiceExcludesRetiredAddonOnUpdate(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		t.Run(strconv.FormatBool(enabled), func(t *testing.T) {
+			keep := vlabs.KubernetesAddon{
+				Name:    "custom-addon",
+				Enabled: to.BoolPtr(true),
+				Config:  map[string]string{"setting": "value"},
+				Containers: []vlabs.KubernetesContainerSpec{
+					{Name: "custom-container", Image: "example.com/custom:v1"},
+				},
+			}
+			retired := vlabs.KubernetesAddon{
+				Name:    "azure-arc-onboarding",
+				Enabled: to.BoolPtr(enabled),
+				Config:  map[string]string{"clientSecret": "retired-addon-credential"},
+			}
+			input := &vlabs.ContainerService{
+				Properties: &vlabs.Properties{
+					OrchestratorProfile: &vlabs.OrchestratorProfile{
+						OrchestratorType:    vlabs.Kubernetes,
+						OrchestratorVersion: "1.33.0",
+						KubernetesConfig: &vlabs.KubernetesConfig{
+							Addons: []vlabs.KubernetesAddon{retired, keep, retired},
+						},
+					},
+				},
+			}
+			cs, err := ConvertVLabsContainerService(input, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected := &KubernetesConfig{}
+			convertAddonsToAPI(&vlabs.KubernetesConfig{Addons: []vlabs.KubernetesAddon{keep}}, expected)
+			if diff := cmp.Diff(expected.Addons, cs.Properties.OrchestratorProfile.KubernetesConfig.Addons); diff != "" {
+				t.Errorf("unexpected addons after update (-want +got): %s", diff)
+			}
+			loader := &Apiloader{}
+			persisted, err := loader.SerializeContainerService(cs, vlabs.APIVersion)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, removed := range []string{"azure-arc-onboarding", "retired-addon-credential"} {
+				if strings.Contains(string(persisted), removed) {
+					t.Errorf("persisted API model contains retired addon data %q", removed)
+				}
+			}
+			if len(input.Properties.OrchestratorProfile.KubernetesConfig.Addons) != 3 {
+				t.Error("conversion modified the input addon list")
+			}
+		})
+	}
+}
 
 func TestKubernetesOrchestratorVersionFailWhenInvalid(t *testing.T) {
 	vlabscs := &vlabs.ContainerService{
