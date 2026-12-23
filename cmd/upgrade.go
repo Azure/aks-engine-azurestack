@@ -477,8 +477,7 @@ func (uc *upgradeCmd) run(cmd *cobra.Command, args []string) error {
 			Locale: uc.locale,
 		},
 	}
-	dir, file := filepath.Split(uc.apiModelPath)
-	return f.SaveFile(dir, file, b)
+	return f.UpdateFile(uc.apiModelPath, b)
 }
 
 // validateOSBaseImage checks if the OS image is available on the target cloud (ATM, Azure Stack only)

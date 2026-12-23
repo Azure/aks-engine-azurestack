@@ -4,6 +4,7 @@
 package vlabs
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -149,7 +150,7 @@ func TestDecodeURLRecursively(t *testing.T) {
 
 func TestIsDangerousHostname(t *testing.T) {
 	tests := []struct {
-		hostname   string
+		hostname    string
 		isDangerous bool
 	}{
 		{"localhost", true},
@@ -231,10 +232,10 @@ func TestValidateStringLength(t *testing.T) {
 
 func TestValidateKeyVaultSecretsWithSSRF(t *testing.T) {
 	tests := []struct {
-		name                     string
-		secrets                  []KeyVaultSecrets
+		name                    string
+		secrets                 []KeyVaultSecrets
 		requireCertificateStore bool
-		expectError              bool
+		expectError             bool
 	}{
 		{
 			name: "Valid KeyVault URL",
@@ -252,7 +253,7 @@ func TestValidateKeyVaultSecretsWithSSRF(t *testing.T) {
 				},
 			},
 			requireCertificateStore: true,
-			expectError:              false,
+			expectError:             false,
 		},
 		{
 			name: "Dangerous hostname in vault URL",
@@ -270,7 +271,7 @@ func TestValidateKeyVaultSecretsWithSSRF(t *testing.T) {
 				},
 			},
 			requireCertificateStore: true,
-			expectError:              true,
+			expectError:             true,
 		},
 		{
 			name: "Path traversal in certificate URL",
@@ -288,7 +289,7 @@ func TestValidateKeyVaultSecretsWithSSRF(t *testing.T) {
 				},
 			},
 			requireCertificateStore: true,
-			expectError:              true,
+			expectError:             true,
 		},
 	}
 
@@ -300,6 +301,63 @@ func TestValidateKeyVaultSecretsWithSSRF(t *testing.T) {
 			}
 			if !tt.expectError && err != nil {
 				t.Errorf("Unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+// TestValidateLocation_PathTraversal tests that locations cannot be used to build arbitrary paths
+func TestValidateLocation_PathTraversal(t *testing.T) {
+	tests := map[string]bool{
+		"westus2":                  true,
+		"East US":                  true,
+		"local":                    true,
+		"my-region":                true,
+		"/../../../outside-target": false,
+		`\..\outside`:              false,
+		"..":                       false,
+		"local.contoso":            false,
+		"local\n":                  false,
+		"local\x00":                false,
+		"-local":                   false,
+		"c:local":                  false,
+	}
+	for location, valid := range tests {
+		t.Run(location, func(t *testing.T) {
+			cs := getK8sDefaultContainerService(false)
+			cs.Location = location
+			if err := cs.Validate(false); (err == nil) != valid {
+				t.Errorf("location %q: expected valid=%t, got error: %v", location, valid, err)
+			}
+		})
+	}
+}
+
+// TestValidateLinuxProfile_AdminUsernamePathTraversal tests that usernames cannot be used to build arbitrary paths
+func TestValidateLinuxProfile_AdminUsernamePathTraversal(t *testing.T) {
+	tests := map[string]bool{
+		"azureuser":             true,
+		"AzureUser_1":           true,
+		"first.last-name":       true,
+		"":                      false,
+		"../id":                 false,
+		"../../../outside/id":   false,
+		`..\id`:                 false,
+		"/etc/id":               false,
+		"..":                    false,
+		"-user":                 false,
+		"user\n":                false,
+		"c:user":                false,
+		"user name":             false,
+		"user;reboot":           false,
+		strings.Repeat("a", 65): false,
+	}
+	for username, valid := range tests {
+		t.Run(username, func(t *testing.T) {
+			cs := getK8sDefaultContainerService(false)
+			cs.Properties.LinuxProfile.AdminUsername = username
+			if err := cs.Validate(false); (err == nil) != valid {
+				t.Errorf("adminUsername %q: expected valid=%t, got error: %v", username, valid, err)
 			}
 		})
 	}

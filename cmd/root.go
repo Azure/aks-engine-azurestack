@@ -358,6 +358,22 @@ func getKubeClient(cs *api.ContainerService, interval, timeout time.Duration) (k
 	return client, nil
 }
 
+// validateOutputPathFields validates the api model fields used to name local files.
+// It has to be called before writing any file if the api model was loaded without validation.
+func validateOutputPathFields(cs *api.ContainerService) error {
+	if cs.Location != "" {
+		if err := helpers.ValidateLocationName(cs.Location); err != nil {
+			return err
+		}
+	}
+	if cs.Properties.LinuxProfile != nil && cs.Properties.LinuxProfile.AdminUsername != "" {
+		if err := helpers.ValidateLinuxUsername(cs.Properties.LinuxProfile.AdminUsername); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func writeArtifacts(outputDirectory string, cs *api.ContainerService, apiVersion string, translator *i18n.Translator) error {
 	ctx := engine.Context{Translator: translator}
 	tplgen, err := engine.InitializeTemplateGenerator(ctx)

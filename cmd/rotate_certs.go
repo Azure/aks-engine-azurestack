@@ -6,6 +6,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -251,6 +252,9 @@ func (rcc *rotateCertsCmd) run() (err error) {
 	if err = rcc.backupCerts(); err != nil {
 		return errors.Wrap(err, "backing up current state")
 	}
+	if err = rcc.validateDeploymentDirectory(); err != nil {
+		return errors.Wrap(err, "validating deployment directory")
+	}
 	if err = rcc.updateCertificateProfile(); err != nil {
 		return errors.Wrap(err, "updating certificate profile")
 	}
@@ -301,6 +305,23 @@ func (rcc *rotateCertsCmd) backupCerts() error {
 		return errors.Wrap(err, "writing artifacts")
 	}
 	return nil
+}
+
+// validateDeploymentDirectory checks that updateAPIModel will be able to replace the current artifacts,
+// so a deployment directory that contains links is rejected before the cluster is modified.
+// The backup directory has the same layout as the deployment directory.
+func (rcc *rotateCertsCmd) validateDeploymentDirectory() error {
+	return filepath.WalkDir(rcc.backupDirectory, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(rcc.backupDirectory, p)
+		if err != nil {
+			return err
+		}
+		dir, file := filepath.Split(filepath.Join(filepath.Dir(rcc.apiModelPath), rel))
+		return helpers.ValidateOutputPath(dir, file)
+	})
 }
 
 func (rcc *rotateCertsCmd) updateCertificateProfile() error {

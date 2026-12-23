@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Azure/aks-engine-azurestack/pkg/api"
+	"github.com/Azure/aks-engine-azurestack/pkg/api/common"
 	"github.com/Azure/aks-engine-azurestack/pkg/armhelpers"
 	"github.com/Azure/aks-engine-azurestack/pkg/engine"
 	"github.com/Azure/aks-engine-azurestack/pkg/engine/transform"
@@ -301,6 +302,14 @@ func autofillApimodel(dc *deployCmd) error {
 		suffix := strconv.FormatInt(time.Now().Unix(), 16)
 		dc.containerService.Properties.MasterProfile.DNSPrefix += "-" + suffix
 		log.Infof("Generated random suffix %s, DNS Prefix is %s", suffix, dc.containerService.Properties.MasterProfile.DNSPrefix)
+	}
+
+	// The api model is not fully validated yet and the code below writes files and creates the resource group
+	if err := validateOutputPathFields(dc.containerService); err != nil {
+		return err
+	}
+	if err := common.ValidateDNSPrefix(dc.containerService.Properties.MasterProfile.DNSPrefix); err != nil {
+		return err
 	}
 
 	if dc.outputDirectory == "" {

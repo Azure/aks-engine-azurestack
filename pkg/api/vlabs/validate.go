@@ -787,6 +787,13 @@ func (a *Properties) validateZones() error {
 }
 
 func (a *Properties) validateLinuxProfile() error {
+	// The required tag already rejects empty usernames
+	if a.LinuxProfile.AdminUsername != "" {
+		if e := helpers.ValidateLinuxUsername(a.LinuxProfile.AdminUsername); e != nil {
+			return e
+		}
+	}
+
 	var validEth0MTU bool
 	if a.LinuxProfile.Eth0MTU != 0 {
 		if a.OrchestratorProfile != nil &&
@@ -2099,8 +2106,9 @@ func (cs *ContainerService) validateLocation() error {
 	}
 	if cs.Location == "" {
 		log.Warnf("No \"location\" value was specified, AKS Engine will generate an ARM template configuration valid for regions in public cloud only")
+		return nil
 	}
-	return nil
+	return helpers.ValidateLocationName(cs.Location)
 }
 
 func (cs *ContainerService) validateProperties() error {

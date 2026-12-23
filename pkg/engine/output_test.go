@@ -140,3 +140,22 @@ func TestWriteTLSArtifacts(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteTLSArtifactsRejectsLocationPathTraversal(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	dir := path.Join(root, "out")
+	cs := api.CreateMockContainerService("testcluster", "", 1, 2, true)
+	cs.Location = "/../../../outside"
+	writer := &ArtifactWriter{Translator: &i18n.Translator{}}
+	if err := writer.WriteTLSArtifacts(cs, "vlabs", "fake template", "fake parameters", dir, true, false); err == nil {
+		t.Error("expected an error writing artifacts for an invalid location")
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("no artifacts should be written for an invalid location, found: %v", entries)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"path"
 
 	"github.com/Azure/aks-engine-azurestack/pkg/api"
+	"github.com/Azure/aks-engine-azurestack/pkg/api/common"
 	"github.com/Azure/aks-engine-azurestack/pkg/engine"
 	"github.com/Azure/aks-engine-azurestack/pkg/engine/transform"
 	"github.com/Azure/aks-engine-azurestack/pkg/helpers"
@@ -157,7 +158,14 @@ func (gc *generateCmd) loadAPIModel() error {
 		return errors.New("MasterProfile can't be nil")
 	}
 
+	if err = validateOutputPathFields(gc.containerService); err != nil {
+		return err
+	}
+
 	if gc.outputDirectory == "" {
+		if err = common.ValidateDNSPrefix(gc.containerService.Properties.MasterProfile.DNSPrefix); err != nil {
+			return err
+		}
 		gc.outputDirectory = path.Join("_output", gc.containerService.Properties.MasterProfile.DNSPrefix)
 	}
 

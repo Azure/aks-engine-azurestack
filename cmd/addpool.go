@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math/rand"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -329,6 +328,5 @@ func (apc *addPoolCmd) saveAPIModel() error {
 			Locale: apc.locale,
 		},
 	}
-	dir, file := filepath.Split(apc.apiModelPath)
-	return f.SaveFile(dir, file, b)
+	return f.UpdateFile(apc.apiModelPath, b)
 }
