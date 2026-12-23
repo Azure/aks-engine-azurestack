@@ -1660,6 +1660,11 @@ func (w *WindowsProfile) IsVHDDistro() bool {
 	return w.WindowsPublisher == AKSWindowsServer2019OSImageConfig.ImagePublisher && w.WindowsOffer == AKSWindowsServer2019OSImageConfig.ImageOffer
 }
 
+// IsWindowsServer2025 returns true if the image SKU is based on Windows Server 2025
+func (w *WindowsProfile) IsWindowsServer2025() bool {
+	return w != nil && strings.HasPrefix(w.WindowsSku, "2025-")
+}
+
 // IsCSIProxyEnabled returns true if csi proxy service should be enable for Windows nodes
 func (w *WindowsProfile) IsCSIProxyEnabled() bool {
 	if w.EnableCSIProxy != nil {

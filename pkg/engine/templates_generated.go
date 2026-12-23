@@ -80,6 +80,7 @@
 // ../../parts/k8s/cloud-init/jumpboxcustomdata.yml
 // ../../parts/k8s/cloud-init/masternodecustomdata.yml
 // ../../parts/k8s/cloud-init/nodecustomdata.yml
+// ../../parts/k8s/containerd2template.toml
 // ../../parts/k8s/containerdtemplate.toml
 // ../../parts/k8s/kubeconfig.json
 // ../../parts/k8s/kubernetesparams.t
@@ -98,6 +99,7 @@
 // ../../parts/k8s/windowscnifunc.ps1
 // ../../parts/k8s/windowsconfigfunc.ps1
 // ../../parts/k8s/windowscontainerdfunc.ps1
+// ../../parts/k8s/windowscontainerdfunc.tests.ps1
 // ../../parts/k8s/windowscsiproxyfunc.ps1
 // ../../parts/k8s/windowshostsconfigagentfunc.ps1
 // ../../parts/k8s/windowsinstallopensshfunc.ps1
@@ -19844,6 +19846,87 @@ func k8sCloudInitNodecustomdataYml() (*asset, error) {
 	return a, nil
 }
 
+var _k8sContainerd2templateToml = []byte(`version = 3
+root = 'C:\ProgramData\containerd\root'
+state = 'C:\ProgramData\containerd\state'
+
+[grpc]
+  address = '\\.\pipe\containerd-containerd'
+  max_recv_message_size = 16777216
+  max_send_message_size = 16777216
+
+[ttrpc]
+  address = ''
+
+[debug]
+  address = ''
+  level = 'info'
+
+[metrics]
+  address = ''
+  grpc_histogram = false
+
+[plugins]
+  [plugins.'io.containerd.cri.v1.images']
+    snapshotter = 'windows'
+    discard_unpacked_layers = true
+    stats_collect_period = 10
+    [plugins.'io.containerd.cri.v1.images'.pinned_images]
+      sandbox = '{{pauseImage}}'
+  [plugins.'io.containerd.cri.v1.runtime']
+    enable_selinux = false
+    max_container_log_line_size = 16384
+    [plugins.'io.containerd.cri.v1.runtime'.containerd]
+      default_runtime_name = 'default'
+      [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes]
+        [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.default]
+          runtime_type = 'io.containerd.runhcs.v1'
+          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.default.options]
+            Debug = true
+            DebugType = 2
+            SandboxImage = '{{pauseImage}}-windows-{{currentversion}}-amd64'
+            SandboxPlatform = 'windows/amd64'
+            SandboxIsolation = {{sandboxIsolation}}
+        [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runhcs-wcow-process]
+          runtime_type = 'io.containerd.runhcs.v1'
+          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runhcs-wcow-process.options]
+            Debug = true
+            DebugType = 2
+            SandboxImage = '{{pauseImage}}-windows-{{currentversion}}-amd64'
+            SandboxPlatform = 'windows/amd64'
+{{hypervisors}}
+    [plugins.'io.containerd.cri.v1.runtime'.cni]
+      bin_dir = '{{cnibin}}'
+      conf_dir = '{{cniconf}}'
+  [plugins.'io.containerd.grpc.v1.cri']
+    stream_server_address = '127.0.0.1'
+    stream_server_port = '0'
+    enable_tls_streaming = false
+  [plugins.'io.containerd.service.v1.diff-service']
+    default = ['windows']
+  [plugins.'io.containerd.gc.v1.scheduler']
+    pause_threshold = 0.02
+    deletion_threshold = 0
+    mutation_threshold = 100
+    schedule_delay = '0s'
+    startup_delay = '100ms'
+`)
+
+func k8sContainerd2templateTomlBytes() ([]byte, error) {
+	return _k8sContainerd2templateToml, nil
+}
+
+func k8sContainerd2templateToml() (*asset, error) {
+	bytes, err := k8sContainerd2templateTomlBytes()
+	if err != nil {
+		return nil, err
+	}
+
+	info := bindataFileInfo{name: "k8s/containerd2template.toml", size: 0, mode: os.FileMode(0), modTime: time.Unix(0, 0)}
+	a := &asset{bytes: bytes, info: info}
+	return a, nil
+}
+
 var _k8sContainerdtemplateToml = []byte(`root = "C:\\ProgramData\\containerd\\root"
 state = "C:\\ProgramData\\containerd\\state"
 
@@ -22404,7 +22487,8 @@ function Set-Explorer
 # Pagefile adjustments
 function Adjust-PageFileSize()
 {
-    wmic pagefileset set InitialSize=8096,MaximumSize=8096
+    # wmic is an optional feature starting with Windows Server 2025
+    Get-CimInstance -ClassName Win32_PageFileSetting | Set-CimInstance -Property @{ InitialSize = [uint32]8096; MaximumSize = [uint32]8096 }
 }
 
 function Adjust-DynamicPortRange()
@@ -22533,13 +22617,15 @@ function CreateHypervisorRuntime {
     [Parameter(Mandatory = $true)][string]
     $version,
     [Parameter(Mandatory = $true)][string]
-    $buildNumber
+    $buildNumber,
+    [string]
+    $runtimesTable = "plugins.cri.containerd.runtimes"
   )
 
   return @"
-        [plugins.cri.containerd.runtimes.runhcs-wcow-hypervisor-$buildnumber]
+        [$runtimesTable.runhcs-wcow-hypervisor-$buildnumber]
           runtime_type = "io.containerd.runhcs.v1"
-          [plugins.cri.containerd.runtimes.runhcs-wcow-hypervisor-$buildnumber.options]
+          [$runtimesTable.runhcs-wcow-hypervisor-$buildnumber.options]
             Debug = true
             DebugType = 2
             SandboxImage = "$image-windows-$version-amd64"
@@ -22554,14 +22640,16 @@ function CreateHypervisorRuntimes {
     [Parameter(Mandatory = $true)][string[]]
     $builds,
     [Parameter(Mandatory = $true)][string]
-    $image
+    $image,
+    [string]
+    $runtimesTable = "plugins.cri.containerd.runtimes"
   )
   
   Write-Host "Adding hyperv runtimes $builds"
   $hypervRuntimes = ""
   ForEach ($buildNumber in $builds) {
     $windowsVersion = Select-Windows-Version -buildNumber $buildNumber
-    $runtime = createHypervisorRuntime -image $pauseImage -version $windowsVersion -buildNumber $buildNumber
+    $runtime = createHypervisorRuntime -image $image -version $windowsVersion -buildNumber $buildNumber -runtimesTable $runtimesTable
     if ($hypervRuntimes -eq "") {
       $hypervRuntimes = $runtime
     }
@@ -22587,8 +22675,68 @@ function Select-Windows-Version {
     "19041" { return "2004" }
     "19042" { return "20H2" }
     "20348" { return "ltsc2022" }
+    "26100" { return "ltsc2025" }
     Default { return "" } 
   }
+}
+
+function Get-ContainerdMajorVersion {
+  Param(
+    [Parameter(Mandatory = $true)][string]
+    $VersionOutput
+  )
+
+  # Known formats: "containerd <module> 1.6.36-1 <commit>" and "containerd <module>/v2 v2.0.4+azure <commit>"
+  if ($VersionOutput -notmatch '\sv?(\d+)\.\d+\.\d+') {
+    throw "Unable to parse containerd version from '$VersionOutput'"
+  }
+  return [int]$Matches[1]
+}
+
+function New-ContainerdConfig {
+  Param(
+    [Parameter(Mandatory = $true)][int]
+    $ContainerdMajorVersion,
+    [Parameter(Mandatory = $true)][string]
+    $TemplateDir,
+    [Parameter(Mandatory = $true)][string]
+    $PauseImage,
+    [Parameter(Mandatory = $true)][string]
+    $CNIBinDir,
+    [Parameter(Mandatory = $true)][string]
+    $CNIConfDir,
+    [Parameter(Mandatory = $true)][int]
+    $SandboxIsolation,
+    [string]
+    $WindowsVersion,
+    [string[]]
+    $HypervHandlers = @()
+  )
+
+  $templateName = "containerdtemplate.toml"
+  $runtimesTable = "plugins.cri.containerd.runtimes"
+  if ($ContainerdMajorVersion -ge 2) {
+    # containerd 2 starts with the 1.x template but ignores its CRI settings, including the CNI directories
+    $templateName = "containerd2template.toml"
+    $runtimesTable = "plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes"
+  }
+
+  $template = Get-Content -Path (Join-Path $TemplateDir $templateName) -ErrorAction Stop
+  $hypervRuntimes = ""
+  if ($SandboxIsolation -eq 0 -And $HypervHandlers.Count -eq 0) {
+    # remove the value hypervisor place holder
+    $template = $template | Where-Object { $_ -notmatch 'hypervisors' }
+  }
+  else {
+    $hypervRuntimes = CreateHypervisorRuntimes -builds @($HypervHandlers) -image $PauseImage -runtimesTable $runtimesTable
+  }
+
+  return ($template -join "` + "`" + `r` + "`" + `n").Replace('{{sandboxIsolation}}', $SandboxIsolation).
+    Replace('{{pauseImage}}', $PauseImage).
+    Replace('{{hypervisors}}', $hypervRuntimes).
+    Replace('{{cnibin}}', $CNIBinDir.Replace("\", "/")).
+    Replace('{{cniconf}}', $CNIConfDir.Replace("\", "/")).
+    Replace('{{currentversion}}', $WindowsVersion)
 }
 
 function Get-WindowsVersion {
@@ -22652,12 +22800,8 @@ function Install-Containerd {
   $configFile = [Io.Path]::Combine($global:ContainerdInstallLocation, "config.toml")
   $clusterConfig = ConvertFrom-Json ((Get-Content $global:KubeClusterConfigPath -ErrorAction Stop) | Out-String)
   $pauseImage = $clusterConfig.Cri.Images.Pause
-  $formatedbin = $(($CNIBinDir).Replace("\", "/"))
-  $formatedconf = $(($CNIConfDir).Replace("\", "/"))
   $sandboxIsolation = 0
   $windowsVersion = Get-WindowsVersion
-
-  $hypervRuntimes = ""
   $hypervHandlers = $global:HypervRuntimeHandlers.split(",", [System.StringSplitOptions]::RemoveEmptyEntries)
 
   # configure
@@ -22666,21 +22810,18 @@ function Install-Containerd {
     $sandboxIsolation = 1
   }
 
-  $template = Get-Content -Path "c:\AzureData\k8s\containerdtemplate.toml" 
-  if ($sandboxIsolation -eq 0 -And $hypervHandlers.Count -eq 0) {
-    # remove the value hypervisor place holder
-    $template = $template | Select-String -Pattern 'hypervisors' -NotMatch | Out-String
-  }
-  else {
-    $hypervRuntimes = CreateHypervisorRuntimes -builds @($hypervHandlers) -image $pauseImage
-  }
+  $containerdVersion = (& $global:Containerdbinary --version) | Out-String
+  Write-Log "containerd version: $containerdVersion"
 
-  $template.Replace('{{sandboxIsolation}}', $sandboxIsolation).
-  Replace('{{pauseImage}}', $pauseImage).
-  Replace('{{hypervisors}}', $hypervRuntimes).
-  Replace('{{cnibin}}', $formatedbin).
-  Replace('{{cniconf}}', $formatedconf).
-  Replace('{{currentversion}}', $windowsVersion) | ` + "`" + `
+  New-ContainerdConfig ` + "`" + `
+    -ContainerdMajorVersion (Get-ContainerdMajorVersion -VersionOutput $containerdVersion) ` + "`" + `
+    -TemplateDir "c:\AzureData\k8s" ` + "`" + `
+    -PauseImage $pauseImage ` + "`" + `
+    -CNIBinDir $CNIBinDir ` + "`" + `
+    -CNIConfDir $CNIConfDir ` + "`" + `
+    -SandboxIsolation $sandboxIsolation ` + "`" + `
+    -WindowsVersion $windowsVersion ` + "`" + `
+    -HypervHandlers $hypervHandlers | ` + "`" + `
     Out-File -FilePath "$configFile" -Encoding ascii
 
   RegisterContainerDService -KubeDir $KubeDir
@@ -22699,6 +22840,68 @@ func k8sWindowscontainerdfuncPs1() (*asset, error) {
 	}
 
 	info := bindataFileInfo{name: "k8s/windowscontainerdfunc.ps1", size: 0, mode: os.FileMode(0), modTime: time.Unix(0, 0)}
+	a := &asset{bytes: bytes, info: info}
+	return a, nil
+}
+
+var _k8sWindowscontainerdfuncTestsPs1 = []byte(`Describe 'Get-ContainerdMajorVersion' {
+    BeforeAll { . $PSScriptRoot\windowscontainerdfunc.ps1 }
+
+    It "'<Output>' should return <Expected>" -TestCases @(
+        @{ Output = 'containerd github.com/containerd/containerd 1.6.36-1 88c3d9bc5b5a193f40b7c14fa996d23532d6f956'; Expected = 1 }
+        @{ Output = 'containerd github.com/containerd/containerd/v2 v2.0.4+azure 1a43cb6a1035441f9aca8f5666a9b3ef9e70ab20'; Expected = 2 }
+    ){
+        param ($Output, $Expected)
+        Get-ContainerdMajorVersion -VersionOutput $Output | Should -Be $Expected
+    }
+
+    It 'should fail when the version is unknown' {
+        { Get-ContainerdMajorVersion -VersionOutput 'containerd' } | Should -Throw
+    }
+}
+
+Describe 'New-ContainerdConfig' {
+    BeforeAll { . $PSScriptRoot\windowscontainerdfunc.ps1 }
+
+    It 'containerd <Major> should use its own CRI plugin tables' -TestCases @(
+        @{ Major = 1; Build = '17763'; Pause = 'pause:3.8-windows-1809-amd64'; Cni = '[plugins.cri.cni]'; Hyperv = '[plugins.cri.containerd.runtimes.runhcs-wcow-hypervisor-17763]' }
+        @{ Major = 2; Build = '26100'; Pause = 'pause:3.8-windows-ltsc2025-amd64'; Cni = "[plugins.'io.containerd.cri.v1.runtime'.cni]"; Hyperv = "[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runhcs-wcow-hypervisor-26100]" }
+    ){
+        param ($Major, $Build, $Pause, $Cni, $Hyperv)
+        $params = @{
+            ContainerdMajorVersion = $Major
+            TemplateDir            = $PSScriptRoot
+            PauseImage             = 'pause:3.8'
+            CNIBinDir              = 'c:\k\azurecni\bin'
+            CNIConfDir             = 'c:\k\azurecni\netconf'
+            WindowsVersion         = Select-Windows-Version -buildNumber $Build
+        }
+
+        $config = New-ContainerdConfig @params -SandboxIsolation 0
+        $config.Contains($Cni) | Should -Be $true
+        $config.Contains($Pause) | Should -Be $true
+        $config.Contains('c:/k/azurecni/bin') | Should -Be $true
+        $config.Contains('{{') | Should -Be $false
+        $config.Contains('hypervisor') | Should -Be $false
+
+        $config = New-ContainerdConfig @params -SandboxIsolation 1 -HypervHandlers @($Build)
+        $config.Contains($Hyperv) | Should -Be $true
+        $config.Contains('{{') | Should -Be $false
+    }
+}
+`)
+
+func k8sWindowscontainerdfuncTestsPs1Bytes() ([]byte, error) {
+	return _k8sWindowscontainerdfuncTestsPs1, nil
+}
+
+func k8sWindowscontainerdfuncTestsPs1() (*asset, error) {
+	bytes, err := k8sWindowscontainerdfuncTestsPs1Bytes()
+	if err != nil {
+		return nil, err
+	}
+
+	info := bindataFileInfo{name: "k8s/windowscontainerdfunc.tests.ps1", size: 0, mode: os.FileMode(0), modTime: time.Unix(0, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -22802,6 +23005,7 @@ Install-OpenSSH {
     $adminfile = "administrators_authorized_keys"
 
     $sshdService = Get-Service | ? Name -like 'sshd'
+    $windowsBuild = [int](Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion").CurrentBuild
     if ($sshdService.Count -eq 0)
     {
         Write-Log "Installing OpenSSH"
@@ -22815,6 +23019,13 @@ Install-OpenSSH {
         # Remove openssh client in order to install the server.
         Remove-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0
         Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+    }
+    elseif ($windowsBuild -ge 26100)
+    {
+        # OpenSSH Server is part of Windows Server 2025, it is stopped by default and its firewall rule only covers private networks.
+        # Reinstalling it requires access to Windows Update.
+        Write-Log "OpenSSH Server is preinstalled - skipping online install..."
+        Set-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -Profile Any -Enabled True
     }
     else
     {
@@ -23788,6 +23999,7 @@ var _bindata = map[string]func() (*asset, error){
 	"k8s/cloud-init/jumpboxcustomdata.yml":                               k8sCloudInitJumpboxcustomdataYml,
 	"k8s/cloud-init/masternodecustomdata.yml":                            k8sCloudInitMasternodecustomdataYml,
 	"k8s/cloud-init/nodecustomdata.yml":                                  k8sCloudInitNodecustomdataYml,
+	"k8s/containerd2template.toml":                                       k8sContainerd2templateToml,
 	"k8s/containerdtemplate.toml":                                        k8sContainerdtemplateToml,
 	"k8s/kubeconfig.json":                                                k8sKubeconfigJson,
 	"k8s/kubernetesparams.t":                                             k8sKubernetesparamsT,
@@ -23806,6 +24018,7 @@ var _bindata = map[string]func() (*asset, error){
 	"k8s/windowscnifunc.ps1":                                             k8sWindowscnifuncPs1,
 	"k8s/windowsconfigfunc.ps1":                                          k8sWindowsconfigfuncPs1,
 	"k8s/windowscontainerdfunc.ps1":                                      k8sWindowscontainerdfuncPs1,
+	"k8s/windowscontainerdfunc.tests.ps1":                                k8sWindowscontainerdfuncTestsPs1,
 	"k8s/windowscsiproxyfunc.ps1":                                        k8sWindowscsiproxyfuncPs1,
 	"k8s/windowshostsconfigagentfunc.ps1":                                k8sWindowshostsconfigagentfuncPs1,
 	"k8s/windowsinstallopensshfunc.ps1":                                  k8sWindowsinstallopensshfuncPs1,
@@ -23945,6 +24158,7 @@ var _bintree = &bintree{nil, map[string]*bintree{
 			"masternodecustomdata.yml": {k8sCloudInitMasternodecustomdataYml, map[string]*bintree{}},
 			"nodecustomdata.yml":       {k8sCloudInitNodecustomdataYml, map[string]*bintree{}},
 		}},
+		"containerd2template.toml":       {k8sContainerd2templateToml, map[string]*bintree{}},
 		"containerdtemplate.toml":        {k8sContainerdtemplateToml, map[string]*bintree{}},
 		"kubeconfig.json":                {k8sKubeconfigJson, map[string]*bintree{}},
 		"kubernetesparams.t":             {k8sKubernetesparamsT, map[string]*bintree{}},
@@ -23965,6 +24179,7 @@ var _bintree = &bintree{nil, map[string]*bintree{
 		"windowscnifunc.ps1":              {k8sWindowscnifuncPs1, map[string]*bintree{}},
 		"windowsconfigfunc.ps1":           {k8sWindowsconfigfuncPs1, map[string]*bintree{}},
 		"windowscontainerdfunc.ps1":       {k8sWindowscontainerdfuncPs1, map[string]*bintree{}},
+		"windowscontainerdfunc.tests.ps1": {k8sWindowscontainerdfuncTestsPs1, map[string]*bintree{}},
 		"windowscsiproxyfunc.ps1":         {k8sWindowscsiproxyfuncPs1, map[string]*bintree{}},
 		"windowshostsconfigagentfunc.ps1": {k8sWindowshostsconfigagentfuncPs1, map[string]*bintree{}},
 		"windowsinstallopensshfunc.ps1":   {k8sWindowsinstallopensshfuncPs1, map[string]*bintree{}},

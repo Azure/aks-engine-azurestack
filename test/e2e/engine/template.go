@@ -447,6 +447,9 @@ func (e *Engine) GetWindowsTestImages() (*WindowsTestImages, error) {
 	// tip: curl -L https://mcr.microsoft.com/v2/windows/servercore/tags/list
 	//      curl -L https://mcr.microsoft.com/v2/windows/servercore/iis/tags/list
 	switch {
+	case strings.HasPrefix(windowsSku, "2025-"):
+		return &WindowsTestImages{IIS: "mcr.microsoft.com/windows/servercore/iis:windowsservercore-ltsc2025",
+			ServerCore: "mcr.microsoft.com/windows/servercore:ltsc2025"}, nil
 	case strings.Contains(windowsSku, "2004"):
 		return &WindowsTestImages{IIS: "mcr.microsoft.com/windows/servercore/iis:windowsservercore-2004",
 			ServerCore: "mcr.microsoft.com/windows/servercore:2004"}, nil

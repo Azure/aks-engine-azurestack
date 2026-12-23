@@ -35,6 +35,10 @@ function Disable-WindowsUpdates {
 }
 
 function Install-OpenSSH {
+    if ((Get-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0).State -eq 'Installed') {
+        Write-Log "OpenSSH Server is already installed"
+        return
+    }
     Write-Log "Installing OpenSSH Server"
     # Somehow openssh client got added to Windows 2019 base image. 
     # Remove openssh client in order to install the server.

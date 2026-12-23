@@ -64,9 +64,10 @@ const (
 const (
 	kubeConfigJSON = "k8s/kubeconfig.json"
 	// Windows custom scripts. These should all be listed in template_generator.go:func GetKubernetesWindowsAgentFunctions
-	kubernetesWindowsAgentCustomDataPS1     = "k8s/kuberneteswindowssetup.ps1"
-	kubernetesWindowsContainerdFunctionsPS1 = "k8s/windowscontainerdfunc.ps1"
-	kubernetesWindowsHypervtemplatetoml     = "k8s/containerdtemplate.toml"
+	kubernetesWindowsAgentCustomDataPS1      = "k8s/kuberneteswindowssetup.ps1"
+	kubernetesWindowsContainerdFunctionsPS1  = "k8s/windowscontainerdfunc.ps1"
+	kubernetesWindowsHypervtemplatetoml      = "k8s/containerdtemplate.toml"
+	kubernetesWindowsContainerd2templatetoml = "k8s/containerd2template.toml"
 )
 
 // cloud-init (i.e. ARM customData) source file references

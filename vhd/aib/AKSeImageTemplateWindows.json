@@ -2,6 +2,17 @@
     "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
     "contentVersion": "1.0.0.0",
     "parameters": {
+        "windows_server_version": {
+            "type": "string",
+            "defaultValue": "2019",
+            "allowedValues": [
+                "2019",
+                "2025"
+            ],
+            "metadata": {
+                "description": "Windows Server version of the image. The image gallery must contain a matching windows<version>containerd image definition."
+            }
+        },
         "ca_remediation_profile": {
             "type": "string",
             "defaultValue": "ca-remediation.json",
@@ -72,6 +83,22 @@
             "type": "string"
         }
     },
+    "variables": {
+        "windows_images": {
+            "2019": {
+                "sku": "2019-Datacenter-Core-smalldisk",
+                "version": "17763.9376.261010",
+                "osDiskSizeGB": 30
+            },
+            "2025": {
+                "sku": "2025-datacenter-core-smalldisk",
+                "version": "26100.34034.261209",
+                "osDiskSizeGB": 45
+            }
+        },
+        "windows_image": "[variables('windows_images')[parameters('windows_server_version')]]",
+        "base_os_image": "[concat('windows', parameters('windows_server_version'))]"
+    },
     "resources": [
         {
             "name": "[parameters('template_name')]",
@@ -93,14 +120,14 @@
                 "vmProfile": 
                     {
                         "vmSize": "[parameters('vm_size')]",
-                        "osDiskSizeGB": 30
+                        "osDiskSizeGB": "[variables('windows_image').osDiskSizeGB]"
                     },
                 "source": {
                     "type": "PlatformImage",
                     "publisher": "MicrosoftWindowsServer",
                     "offer": "WindowsServer",
-                    "sku": "2019-Datacenter-Core-smalldisk",
-                    "version": "17763.9376.261010"
+                    "sku": "[variables('windows_image').sku]",
+                    "version": "[variables('windows_image').version]"
                 },
                 "customize": [
                     {
@@ -282,10 +309,10 @@
                 [
                     {   
                         "type": "SharedImage",
-                        "galleryImageId": "[concat('/subscriptions/',parameters('subscription_id'),'/resourcegroups/',parameters('image_gallery_group_name'),'/providers/Microsoft.Compute/galleries/',parameters('image_gallery_name'),'/images/windows2019containerd/versions/',parameters('image_version'))]",
+                        "galleryImageId": "[concat('/subscriptions/',parameters('subscription_id'),'/resourcegroups/',parameters('image_gallery_group_name'),'/providers/Microsoft.Compute/galleries/',parameters('image_gallery_name'),'/images/',variables('base_os_image'),'containerd/versions/',parameters('image_version'))]",
                         "runOutputName": "AKSeWindowsSIG",
                         "artifactTags": {
-                            "baseosimg": "windows2019"
+                            "baseosimg": "[variables('base_os_image')]"
                         },
                         "replicationRegions": [
                           "[parameters('location')]"
@@ -295,7 +322,7 @@
                         "type": "VHD",
                         "runOutputName": "[parameters('vhd_run_output_name')]",
                         "artifactTags": {
-                            "baseosimg": "windows2019"
+                            "baseosimg": "[variables('base_os_image')]"
                         },
                         "uri": "[concat(parameters('vhd_url'),'/',parameters('vhd_blob_container_name'),'/',parameters('vhd_name'))]"
                     }

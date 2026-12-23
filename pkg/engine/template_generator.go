@@ -397,6 +397,7 @@ func getContainerServiceFuncMap(cs *api.ContainerService) template.FuncMap {
 			var parts = []string{
 				kubernetesWindowsContainerdFunctionsPS1,
 				kubernetesWindowsHypervtemplatetoml,
+				kubernetesWindowsContainerd2templatetoml,
 			}
 
 			// Create a buffer, new zip

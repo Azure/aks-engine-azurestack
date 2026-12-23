@@ -31,6 +31,23 @@ To build the Windows VHD
 
 Once complete, packer will output a URI to the VHD it created.
 
+### Windows Server version
+
+The [Windows AIB template](../../vhd/aib/AKSeImageTemplateWindows.json) builds Windows Server 2019 images by default.
+Set the `windows_server_version` parameter to `2025` to build a Windows Server 2025 image.
+
+| | 2019 | 2025 |
+|---|---|---|
+| Base image SKU (Generation 1) | `2019-Datacenter-Core-smalldisk` | `2025-datacenter-core-smalldisk` |
+| OS disk size | 30 GB | 45 GB |
+| containerd | 1.6.36 | 2.0.4 |
+| Cached base images | `ltsc2019`, `1809` | `ltsc2025`, `ltsc2022` |
+| Pause image | `oss/kubernetes/pause:3.8` | `oss/v2/kubernetes/pause:3.10.1` |
+| Image gallery definition | `windows2019containerd` | `windows2025containerd` |
+
+The image gallery definition must exist before the build starts. The provisioning scripts detect the
+Windows build number and fail on any other Windows version.
+
 ## Linux VHD
 
 TODO
@@ -112,7 +129,7 @@ Sources: [Canonical's advisory](https://ubuntu.com/blog/emudhra-ca-compromise-fi
 [CA update](https://ubuntu.com/security/notices/USN-8944-1),
 and [NSS update](https://ubuntu.com/security/notices/USN-8947-1).
 
-### Windows Server 2019
+### Windows Server 2019 and 2025
 
 The [Windows script](../../vhd/packer/remediate-ca-trust.ps1) uses Microsoft's
 documented forced CTL refresh:

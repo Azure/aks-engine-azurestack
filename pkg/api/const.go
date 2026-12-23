@@ -332,6 +332,8 @@ const (
 	CNIPluginVer = "v0.9.1"
 	// WindowsPauseImageVersion specifies version of Windows pause image
 	WindowsPauseImageVersion = "3.8"
+	// WindowsServer2025PauseImageURL is the default pause image on Windows Server 2025, pause:3.8 has no variant for that OS
+	WindowsServer2025PauseImageURL = "mcr.microsoft.com/oss/v2/kubernetes/pause:3.10.1"
 	// DefaultAlwaysPullWindowsPauseImage is the default windowsProfile.AlwaysPullWindowsPauseImage value
 	DefaultAlwaysPullWindowsPauseImage = false
 )
@@ -471,6 +473,8 @@ const (
 	DefaultWindowsSSHEnabled = true
 	// DefaultWindowsContainerdURL is the URL for the default containerd package on Windows
 	DefaultWindowsContainerdURL = "https://mobyartifacts.azureedge.net/moby/moby-containerd/1.6.36+azure/windows/windows_amd64/moby-containerd-1.6.36+azure-u1.amd64.zip"
+	// DefaultWindowsServer2025ContainerdURL is the URL for the default containerd package on Windows Server 2025
+	DefaultWindowsServer2025ContainerdURL = "https://packages.aks.azure.com/containerd/windows/v2.0.4-azure.1/binaries/containerd-v2.0.4-azure.1-windows-amd64.tar.gz"
 )
 
 // WindowsProfile defaults

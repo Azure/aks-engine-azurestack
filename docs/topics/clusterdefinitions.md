@@ -970,6 +970,26 @@ The AKS Engine team produces images that are optimized for and validated against
 These images are published to the Azure Marketplace under the `microsoft-aks` publisher and `aks-windows` offer.
 Release notes for these images can be found under [releases/vhd-notes/aks-windows](../../releases/vhd-notes/aks-windows).
 
+##### Windows Server 2025
+
+Windows Server 2019 is the default. To use a Windows Server 2025 image, set `windowsSku` to a SKU that starts with `2025-`, as shown in [kubernetes-windows-2025.json](../../examples/azure-stack/kubernetes-windows-2025.json):
+
+```json
+"windowsProfile": {
+            "windowsPublisher": "microsoft-aks",
+            "windowsOffer": "aks-windows",
+            "windowsSku": "2025-datacenter-core-azurestack-ctrd",
+            "imageVersion": "latest"
+     },
+```
+
+The SKU also selects the containerd 2.x package and the pause image required by Windows Server 2025, so set it even if the image comes from `windowsImageSourceURL` or `imageReference`.
+
+- No validated image is published yet. The image has to be [built](../howto/building-vhds.md#windows-server-version) and added to the Azure Stack Hub marketplace by the operator.
+- If you set `osDiskSizeGB` on the Windows agent pool, it cannot be smaller than the image (45 GB).
+- Windows Server 2019 containers do not run on Windows Server 2025 nodes with process isolation. Rebuild them on a Windows Server 2022 or 2025 base image.
+- `aks-engine-azurestack upgrade` never changes the Windows Server version of a cluster.
+
 ##### Marketplace Images
 
 Aks-engine also supports running 'vanilla' Windows Server images published by Microsoft.

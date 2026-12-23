@@ -226,6 +226,27 @@ func TestUpgradeShouldSuceedForValidUpgradePath(t *testing.T) {
 	resetValidVersions()
 }
 
+func TestUpgradeWindowsImage(t *testing.T) {
+	ctrd2019 := api.AKSWindowsServer2019ContainerDOSImageConfig
+	cases := []struct {
+		name, publisher, offer, sku  string
+		expectedSku, expectedVersion string
+	}{
+		{"2025 AKS image", "microsoft-aks", "aks-windows", "2025-datacenter-core-azurestack-ctrd", "2025-datacenter-core-azurestack-ctrd", "1.2.3"},
+		{"2025 platform image", "MicrosoftWindowsServer", "WindowsServer", "2025-datacenter-core", "2025-datacenter-core", "1.2.3"},
+		{"2019 AKS image", ctrd2019.ImagePublisher, ctrd2019.ImageOffer, "2019-datacenter-core-ctrd-2108", ctrd2019.ImageSku, ctrd2019.ImageVersion},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewGomegaWithT(t)
+			w := &api.WindowsProfile{WindowsPublisher: tc.publisher, WindowsOffer: tc.offer, WindowsSku: tc.sku, ImageVersion: "1.2.3"}
+			upgradeWindowsImage(w)
+			g.Expect(w.WindowsSku).To(Equal(tc.expectedSku))
+			g.Expect(w.ImageVersion).To(Equal(tc.expectedVersion))
+		})
+	}
+}
+
 func TestUpgradeFailWithPathWhenAzureDeployJsonIsInvalid(t *testing.T) {
 	g := NewGomegaWithT(t)
 	upgradeCmd := &upgradeCmd{

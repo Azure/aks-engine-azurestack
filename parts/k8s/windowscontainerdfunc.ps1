@@ -64,13 +64,15 @@ function CreateHypervisorRuntime {
     [Parameter(Mandatory = $true)][string]
     $version,
     [Parameter(Mandatory = $true)][string]
-    $buildNumber
+    $buildNumber,
+    [string]
+    $runtimesTable = "plugins.cri.containerd.runtimes"
   )
 
   return @"
-        [plugins.cri.containerd.runtimes.runhcs-wcow-hypervisor-$buildnumber]
+        [$runtimesTable.runhcs-wcow-hypervisor-$buildnumber]
           runtime_type = "io.containerd.runhcs.v1"
-          [plugins.cri.containerd.runtimes.runhcs-wcow-hypervisor-$buildnumber.options]
+          [$runtimesTable.runhcs-wcow-hypervisor-$buildnumber.options]
             Debug = true
             DebugType = 2
             SandboxImage = "$image-windows-$version-amd64"
@@ -85,14 +87,16 @@ function CreateHypervisorRuntimes {
     [Parameter(Mandatory = $true)][string[]]
     $builds,
     [Parameter(Mandatory = $true)][string]
-    $image
+    $image,
+    [string]
+    $runtimesTable = "plugins.cri.containerd.runtimes"
   )
   
   Write-Host "Adding hyperv runtimes $builds"
   $hypervRuntimes = ""
   ForEach ($buildNumber in $builds) {
     $windowsVersion = Select-Windows-Version -buildNumber $buildNumber
-    $runtime = createHypervisorRuntime -image $pauseImage -version $windowsVersion -buildNumber $buildNumber
+    $runtime = createHypervisorRuntime -image $image -version $windowsVersion -buildNumber $buildNumber -runtimesTable $runtimesTable
     if ($hypervRuntimes -eq "") {
       $hypervRuntimes = $runtime
     }
@@ -118,8 +122,68 @@ function Select-Windows-Version {
     "19041" { return "2004" }
     "19042" { return "20H2" }
     "20348" { return "ltsc2022" }
+    "26100" { return "ltsc2025" }
     Default { return "" } 
   }
+}
+
+function Get-ContainerdMajorVersion {
+  Param(
+    [Parameter(Mandatory = $true)][string]
+    $VersionOutput
+  )
+
+  # Known formats: "containerd <module> 1.6.36-1 <commit>" and "containerd <module>/v2 v2.0.4+azure <commit>"
+  if ($VersionOutput -notmatch '\sv?(\d+)\.\d+\.\d+') {
+    throw "Unable to parse containerd version from '$VersionOutput'"
+  }
+  return [int]$Matches[1]
+}
+
+function New-ContainerdConfig {
+  Param(
+    [Parameter(Mandatory = $true)][int]
+    $ContainerdMajorVersion,
+    [Parameter(Mandatory = $true)][string]
+    $TemplateDir,
+    [Parameter(Mandatory = $true)][string]
+    $PauseImage,
+    [Parameter(Mandatory = $true)][string]
+    $CNIBinDir,
+    [Parameter(Mandatory = $true)][string]
+    $CNIConfDir,
+    [Parameter(Mandatory = $true)][int]
+    $SandboxIsolation,
+    [string]
+    $WindowsVersion,
+    [string[]]
+    $HypervHandlers = @()
+  )
+
+  $templateName = "containerdtemplate.toml"
+  $runtimesTable = "plugins.cri.containerd.runtimes"
+  if ($ContainerdMajorVersion -ge 2) {
+    # containerd 2 starts with the 1.x template but ignores its CRI settings, including the CNI directories
+    $templateName = "containerd2template.toml"
+    $runtimesTable = "plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes"
+  }
+
+  $template = Get-Content -Path (Join-Path $TemplateDir $templateName) -ErrorAction Stop
+  $hypervRuntimes = ""
+  if ($SandboxIsolation -eq 0 -And $HypervHandlers.Count -eq 0) {
+    # remove the value hypervisor place holder
+    $template = $template | Where-Object { $_ -notmatch 'hypervisors' }
+  }
+  else {
+    $hypervRuntimes = CreateHypervisorRuntimes -builds @($HypervHandlers) -image $PauseImage -runtimesTable $runtimesTable
+  }
+
+  return ($template -join "`r`n").Replace('{{sandboxIsolation}}', $SandboxIsolation).
+    Replace('{{pauseImage}}', $PauseImage).
+    Replace('{{hypervisors}}', $hypervRuntimes).
+    Replace('{{cnibin}}', $CNIBinDir.Replace("\", "/")).
+    Replace('{{cniconf}}', $CNIConfDir.Replace("\", "/")).
+    Replace('{{currentversion}}', $WindowsVersion)
 }
 
 function Get-WindowsVersion {
@@ -183,12 +247,8 @@ function Install-Containerd {
   $configFile = [Io.Path]::Combine($global:ContainerdInstallLocation, "config.toml")
   $clusterConfig = ConvertFrom-Json ((Get-Content $global:KubeClusterConfigPath -ErrorAction Stop) | Out-String)
   $pauseImage = $clusterConfig.Cri.Images.Pause
-  $formatedbin = $(($CNIBinDir).Replace("\", "/"))
-  $formatedconf = $(($CNIConfDir).Replace("\", "/"))
   $sandboxIsolation = 0
   $windowsVersion = Get-WindowsVersion
-
-  $hypervRuntimes = ""
   $hypervHandlers = $global:HypervRuntimeHandlers.split(",", [System.StringSplitOptions]::RemoveEmptyEntries)
 
   # configure
@@ -197,21 +257,18 @@ function Install-Containerd {
     $sandboxIsolation = 1
   }
 
-  $template = Get-Content -Path "c:\AzureData\k8s\containerdtemplate.toml" 
-  if ($sandboxIsolation -eq 0 -And $hypervHandlers.Count -eq 0) {
-    # remove the value hypervisor place holder
-    $template = $template | Select-String -Pattern 'hypervisors' -NotMatch | Out-String
-  }
-  else {
-    $hypervRuntimes = CreateHypervisorRuntimes -builds @($hypervHandlers) -image $pauseImage
-  }
+  $containerdVersion = (& $global:Containerdbinary --version) | Out-String
+  Write-Log "containerd version: $containerdVersion"
 
-  $template.Replace('{{sandboxIsolation}}', $sandboxIsolation).
-  Replace('{{pauseImage}}', $pauseImage).
-  Replace('{{hypervisors}}', $hypervRuntimes).
-  Replace('{{cnibin}}', $formatedbin).
-  Replace('{{cniconf}}', $formatedconf).
-  Replace('{{currentversion}}', $windowsVersion) | `
+  New-ContainerdConfig `
+    -ContainerdMajorVersion (Get-ContainerdMajorVersion -VersionOutput $containerdVersion) `
+    -TemplateDir "c:\AzureData\k8s" `
+    -PauseImage $pauseImage `
+    -CNIBinDir $CNIBinDir `
+    -CNIConfDir $CNIConfDir `
+    -SandboxIsolation $sandboxIsolation `
+    -WindowsVersion $windowsVersion `
+    -HypervHandlers $hypervHandlers | `
     Out-File -FilePath "$configFile" -Encoding ascii
 
   RegisterContainerDService -KubeDir $KubeDir

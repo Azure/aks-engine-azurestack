@@ -12,7 +12,27 @@ $ErrorActionPreference = "Stop"
 
 filter Timestamp { "$(Get-Date -Format o): $_" }
 
-$global:containerdPackageUrl = "https://mobyartifacts.azureedge.net/moby/moby-containerd/1.6.36+azure/windows/windows_amd64/moby-containerd-1.6.36+azure-u1.amd64.zip"
+$windowsBuild = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion").CurrentBuild
+switch ($windowsBuild) {
+    "17763" {
+        $global:containerdPackageUrl = "https://mobyartifacts.azureedge.net/moby/moby-containerd/1.6.36+azure/windows/windows_amd64/moby-containerd-1.6.36+azure-u1.amd64.zip"
+        $global:osContainerImages = @(
+            "mcr.microsoft.com/windows/servercore:ltsc2019",
+            "mcr.microsoft.com/windows/nanoserver:1809",
+            "mcr.microsoft.com/oss/kubernetes/pause:3.8")
+    }
+    "26100" {
+        # Windows Server 2025 can also run Windows Server 2022 containers
+        $global:containerdPackageUrl = "https://packages.aks.azure.com/containerd/windows/v2.0.4-azure.1/binaries/containerd-v2.0.4-azure.1-windows-amd64.tar.gz"
+        $global:osContainerImages = @(
+            "mcr.microsoft.com/windows/servercore:ltsc2025",
+            "mcr.microsoft.com/windows/servercore:ltsc2022",
+            "mcr.microsoft.com/windows/nanoserver:ltsc2025",
+            "mcr.microsoft.com/windows/nanoserver:ltsc2022",
+            "mcr.microsoft.com/oss/v2/kubernetes/pause:3.10.1")
+    }
+    default { throw "Windows build '$windowsBuild' is not supported" }
+}
 
 function Write-Log($Message) {
     $msg = $message | Timestamp
@@ -20,10 +40,7 @@ function Write-Log($Message) {
 }
 function Get-ContainerImages {
     $containerdImagePullNotesFilePath = "c:\containerd-image-pull-notes.txt"
-    $imagesToPull = @(
-        "mcr.microsoft.com/windows/servercore:ltsc2019",
-        "mcr.microsoft.com/windows/nanoserver:1809",
-        "mcr.microsoft.com/oss/kubernetes/pause:3.8",
+    $imagesToPull = $global:osContainerImages + @(
         "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-node-manager:v1.33.1",
         "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-node-manager:v1.34.8",
         "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-node-manager:v1.35.4",
@@ -149,23 +166,26 @@ function Set-WinRmServiceAutoStart {
 }
 
 function Update-Registry {
-    # Enable HNS fixed gated behind reg keys for Windows Server 2019
-    Write-Log "Enable a HNS fix (0x40) in 2022-11B and another HNS fix (0x10)"
-    $hnsControlFlag=0x50
-    $currentValue=(Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\hns\State" -Name HNSControlFlag -ErrorAction Ignore)
-    if (![string]::IsNullOrEmpty($currentValue)) {
-        Write-Log "The current value of HNSControlFlag is $currentValue"
-        $hnsControlFlag=([int]$currentValue.HNSControlFlag -bor $hnsControlFlag)
-    }
-    Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\hns\State" -Name HNSControlFlag -Value $hnsControlFlag -Type DWORD
+    # These fixes only apply to Windows Server 2019
+    if ($windowsBuild -eq "17763") {
+        # Enable HNS fixed gated behind reg keys for Windows Server 2019
+        Write-Log "Enable a HNS fix (0x40) in 2022-11B and another HNS fix (0x10)"
+        $hnsControlFlag=0x50
+        $currentValue=(Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\hns\State" -Name HNSControlFlag -ErrorAction Ignore)
+        if (![string]::IsNullOrEmpty($currentValue)) {
+            Write-Log "The current value of HNSControlFlag is $currentValue"
+            $hnsControlFlag=([int]$currentValue.HNSControlFlag -bor $hnsControlFlag)
+        }
+        Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\hns\State" -Name HNSControlFlag -Value $hnsControlFlag -Type DWORD
 
-    # --- WCIFS Fix ---
-    Write-Log "Enable a WCIFS fix in 2022-10B"
-    $currentValue=(Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\wcifs" -Name WcifsSOPCountDisabled -ErrorAction Ignore)
-    if (![string]::IsNullOrEmpty($currentValue)) {
-        Write-Log "The current value of WcifsSOPCountDisabled is $currentValue"
+        # --- WCIFS Fix ---
+        Write-Log "Enable a WCIFS fix in 2022-10B"
+        $currentValue=(Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\wcifs" -Name WcifsSOPCountDisabled -ErrorAction Ignore)
+        if (![string]::IsNullOrEmpty($currentValue)) {
+            Write-Log "The current value of WcifsSOPCountDisabled is $currentValue"
+        }
+        Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\wcifs" -Name WcifsSOPCountDisabled -Value 0 -Type DWORD
     }
-    Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\wcifs" -Name WcifsSOPCountDisabled -Value 0 -Type DWORD
 
     # --- TLS 1.0 and 1.1 Disablement ---
     Write-Host "Disabling TLS 1.0 and 1.1 for Client and Server roles"

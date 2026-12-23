@@ -9,6 +9,7 @@ Install-OpenSSH {
     $adminfile = "administrators_authorized_keys"
 
     $sshdService = Get-Service | ? Name -like 'sshd'
+    $windowsBuild = [int](Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion").CurrentBuild
     if ($sshdService.Count -eq 0)
     {
         Write-Log "Installing OpenSSH"
@@ -22,6 +23,13 @@ Install-OpenSSH {
         # Remove openssh client in order to install the server.
         Remove-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0
         Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+    }
+    elseif ($windowsBuild -ge 26100)
+    {
+        # OpenSSH Server is part of Windows Server 2025, it is stopped by default and its firewall rule only covers private networks.
+        # Reinstalling it requires access to Windows Update.
+        Write-Log "OpenSSH Server is preinstalled - skipping online install..."
+        Set-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -Profile Any -Enabled True
     }
     else
     {

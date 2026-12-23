@@ -3452,6 +3452,66 @@ func TestWindowsProfileDefaults(t *testing.T) {
 	}
 }
 
+func TestWindowsServer2025Defaults(t *testing.T) {
+	const sku2025 = "2025-datacenter-core-azurestack-ctrd"
+	const customPause = "example.test/pause:custom"
+	pause2019 := DefaultKubernetesSpecConfig.WindowsPauseImageURL
+
+	cases := []struct {
+		name                         string
+		profile                      WindowsProfile
+		isUpgrade, isScale           bool
+		sku, version, pause, ctrdURL string
+	}{
+		{
+			name:    "2019 stays the default",
+			sku:     AKSWindowsServer2019ContainerDOSImageConfig.ImageSku,
+			version: AKSWindowsServer2019ContainerDOSImageConfig.ImageVersion,
+			pause:   pause2019,
+			ctrdURL: DefaultWindowsContainerdURL,
+		},
+		{
+			name:    "create",
+			profile: WindowsProfile{WindowsSku: sku2025},
+			sku:     sku2025, version: "latest", pause: WindowsServer2025PauseImageURL, ctrdURL: DefaultWindowsServer2025ContainerdURL,
+		},
+		{
+			name:    "create with custom pause image and version",
+			profile: WindowsProfile{WindowsSku: sku2025, WindowsPauseImageURL: customPause, ImageVersion: "26100.1.1"},
+			sku:     sku2025, version: "26100.1.1", pause: customPause, ctrdURL: DefaultWindowsServer2025ContainerdURL,
+		},
+		{
+			name:      "upgrade",
+			profile:   WindowsProfile{WindowsPublisher: "microsoft-aks", WindowsOffer: "aks-windows", WindowsSku: sku2025},
+			isUpgrade: true,
+			sku:       sku2025, version: "latest", pause: WindowsServer2025PauseImageURL, ctrdURL: DefaultWindowsServer2025ContainerdURL,
+		},
+		{
+			name:    "scale",
+			profile: WindowsProfile{WindowsPublisher: "microsoft-aks", WindowsOffer: "aks-windows", WindowsSku: sku2025, WindowsPauseImageURL: WindowsServer2025PauseImageURL, ImageVersion: "26100.1.1"},
+			isScale: true,
+			sku:     sku2025, version: "26100.1.1", pause: WindowsServer2025PauseImageURL, ctrdURL: DefaultWindowsServer2025ContainerdURL,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			cs := getMockBaseContainerService("1.35.0")
+			cs.Properties.OrchestratorProfile.KubernetesConfig.ContainerRuntime = Containerd
+			cs.Properties.WindowsProfile = &tc.profile
+			cs.setOrchestratorDefaults(tc.isUpgrade, tc.isScale)
+			cs.setWindowsProfileDefaults(tc.isUpgrade, tc.isScale)
+
+			w := cs.Properties.WindowsProfile
+			actual := []string{w.WindowsSku, w.ImageVersion, w.WindowsPauseImageURL, cs.Properties.OrchestratorProfile.KubernetesConfig.WindowsContainerdURL}
+			if diff := cmp.Diff([]string{tc.sku, tc.version, tc.pause, tc.ctrdURL}, actual); diff != "" {
+				t.Errorf("unexpected Windows defaults: %s", diff)
+			}
+		})
+	}
+}
+
 // TestSetVMSSDefaultsAndZones covers tests for setVMSSDefaultsForAgents and masters
 func TestSetVMSSDefaultsAndZones(t *testing.T) {
 	// masters with VMSS and no zones

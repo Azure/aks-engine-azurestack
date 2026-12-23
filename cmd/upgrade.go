@@ -143,6 +143,25 @@ func (uc *upgradeCmd) validate(cmd *cobra.Command) error {
 	return nil
 }
 
+// upgradeWindowsImage sets the Windows image validated with this aks-engine version, it never changes the Windows Server version
+func upgradeWindowsImage(windowsProfile *api.WindowsProfile) {
+	if windowsProfile.IsWindowsServer2025() {
+		// There is no validated Windows Server 2025 image version yet
+		log.Infof("Keeping Windows Server 2025 image SKU '%s', version '%s'", windowsProfile.WindowsSku, windowsProfile.ImageVersion)
+		return
+	}
+	if api.ImagePublisherAndOfferMatch(windowsProfile, api.AKSWindowsServer2019ContainerDOSImageConfig) && strings.Contains(windowsProfile.WindowsSku, ctrdWindowsImageIdentifier) {
+		windowsProfile.ImageVersion = api.AKSWindowsServer2019ContainerDOSImageConfig.ImageVersion
+		windowsProfile.WindowsSku = api.AKSWindowsServer2019ContainerDOSImageConfig.ImageSku
+	} else if api.ImagePublisherAndOfferMatch(windowsProfile, api.AKSWindowsServer2019OSImageConfig) && strings.Contains(windowsProfile.WindowsSku, smalldiskWindowsImageIdentifier) {
+		windowsProfile.ImageVersion = api.AKSWindowsServer2019OSImageConfig.ImageVersion
+		windowsProfile.WindowsSku = api.AKSWindowsServer2019OSImageConfig.ImageSku
+	} else if api.ImagePublisherAndOfferMatch(windowsProfile, api.WindowsServer2019OSImageConfig) {
+		windowsProfile.ImageVersion = api.WindowsServer2019OSImageConfig.ImageVersion
+		windowsProfile.WindowsSku = api.WindowsServer2019OSImageConfig.ImageSku
+	}
+}
+
 func (uc *upgradeCmd) loadCluster() error {
 	var err error
 
@@ -191,17 +210,7 @@ func (uc *upgradeCmd) loadCluster() error {
 
 	// Use the Windows VHD associated with the aks-engine version if upgradeWindowsVHD is set to "true"
 	if uc.upgradeWindowsVHD && uc.containerService.Properties.WindowsProfile != nil {
-		windowsProfile := uc.containerService.Properties.WindowsProfile
-		if api.ImagePublisherAndOfferMatch(windowsProfile, api.AKSWindowsServer2019ContainerDOSImageConfig) && strings.Contains(windowsProfile.WindowsSku, ctrdWindowsImageIdentifier) {
-			windowsProfile.ImageVersion = api.AKSWindowsServer2019ContainerDOSImageConfig.ImageVersion
-			windowsProfile.WindowsSku = api.AKSWindowsServer2019ContainerDOSImageConfig.ImageSku
-		} else if api.ImagePublisherAndOfferMatch(windowsProfile, api.AKSWindowsServer2019OSImageConfig) && strings.Contains(windowsProfile.WindowsSku, smalldiskWindowsImageIdentifier) {
-			windowsProfile.ImageVersion = api.AKSWindowsServer2019OSImageConfig.ImageVersion
-			windowsProfile.WindowsSku = api.AKSWindowsServer2019OSImageConfig.ImageSku
-		} else if api.ImagePublisherAndOfferMatch(windowsProfile, api.WindowsServer2019OSImageConfig) {
-			windowsProfile.ImageVersion = api.WindowsServer2019OSImageConfig.ImageVersion
-			windowsProfile.WindowsSku = api.WindowsServer2019OSImageConfig.ImageSku
-		}
+		upgradeWindowsImage(uc.containerService.Properties.WindowsProfile)
 	}
 
 	// Update the masterProfile and agentPoolProfiles distro for AzureStackCloud to use aks-ubuntu-18.04 instead of aks-ubuntu-16.04

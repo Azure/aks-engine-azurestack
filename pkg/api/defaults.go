@@ -251,6 +251,9 @@ func (cs *ContainerService) setOrchestratorDefaults(isUpgrade, isScale bool) {
 
 			if o.KubernetesConfig.WindowsContainerdURL == "" || isUpdate {
 				o.KubernetesConfig.WindowsContainerdURL = DefaultWindowsContainerdURL
+				if a.WindowsProfile.IsWindowsServer2025() {
+					o.KubernetesConfig.WindowsContainerdURL = DefaultWindowsServer2025ContainerdURL
+				}
 			}
 		}
 		if o.KubernetesConfig.ClusterSubnet == "" {
@@ -831,13 +834,18 @@ func ImagePublisherAndOfferMatch(wp *WindowsProfile, imageConfig AzureOSImageCon
 func (cs *ContainerService) setWindowsProfileDefaults(isUpgrade, isScale bool) {
 	cloudSpecConfig := cs.GetCloudSpecConfig()
 	windowsProfile := cs.Properties.WindowsProfile
+	pauseImageURL := cloudSpecConfig.KubernetesSpecConfig.WindowsPauseImageURL
+	// Pause images customized through the cloud spec are kept as is
+	if windowsProfile.IsWindowsServer2025() && pauseImageURL == DefaultKubernetesSpecConfig.WindowsPauseImageURL {
+		pauseImageURL = WindowsServer2025PauseImageURL
+	}
 	if !isUpgrade && !isScale {
 		// Allow non-default values of windowsProfile.ProvisioningScriptsPackageURL to allow for testing of updates to the scripts.
 		if len(windowsProfile.ProvisioningScriptsPackageURL) == 0 {
 			windowsProfile.ProvisioningScriptsPackageURL = cloudSpecConfig.KubernetesSpecConfig.WindowsProvisioningScriptsPackageURL
 		}
 		if len(windowsProfile.WindowsPauseImageURL) == 0 {
-			windowsProfile.WindowsPauseImageURL = cloudSpecConfig.KubernetesSpecConfig.WindowsPauseImageURL
+			windowsProfile.WindowsPauseImageURL = pauseImageURL
 		}
 		if windowsProfile.AlwaysPullWindowsPauseImage == nil {
 			windowsProfile.AlwaysPullWindowsPauseImage = to.BoolPtr(cloudSpecConfig.KubernetesSpecConfig.AlwaysPullWindowsPauseImage)
@@ -900,7 +908,10 @@ func (cs *ContainerService) setWindowsProfileDefaults(isUpgrade, isScale bool) {
 		// The contents on this package must stay in sync with other powershell code in /parts/k8s and the best way to ensure that is to update the value here.
 		windowsProfile.ProvisioningScriptsPackageURL = cloudSpecConfig.KubernetesSpecConfig.WindowsProvisioningScriptsPackageURL
 		if len(windowsProfile.WindowsPauseImageURL) == 0 {
-			windowsProfile.WindowsPauseImageURL = cloudSpecConfig.KubernetesSpecConfig.WindowsPauseImageURL
+			windowsProfile.WindowsPauseImageURL = pauseImageURL
+		}
+		if windowsProfile.IsWindowsServer2025() && windowsProfile.ImageVersion == "" {
+			windowsProfile.ImageVersion = "latest"
 		}
 		if windowsProfile.AlwaysPullWindowsPauseImage == nil {
 			windowsProfile.AlwaysPullWindowsPauseImage = to.BoolPtr(cloudSpecConfig.KubernetesSpecConfig.AlwaysPullWindowsPauseImage)

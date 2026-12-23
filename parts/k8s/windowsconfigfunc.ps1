@@ -43,7 +43,8 @@ function Set-Explorer
 # Pagefile adjustments
 function Adjust-PageFileSize()
 {
-    wmic pagefileset set InitialSize=8096,MaximumSize=8096
+    # wmic is an optional feature starting with Windows Server 2025
+    Get-CimInstance -ClassName Win32_PageFileSetting | Set-CimInstance -Property @{ InitialSize = [uint32]8096; MaximumSize = [uint32]8096 }
 }
 
 function Adjust-DynamicPortRange()
