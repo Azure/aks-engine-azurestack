@@ -15,7 +15,7 @@ The extensionProfiles contains the extensions that the cluster will install. The
         "name": "hello-world",
         "version": "v1",
         "extensionParameters": "parameters",
-        "rootURL": "http://mytestlocation.com/hello-world/",
+        "rootURL": "https://mytestlocation.com/hello-world/",
         "script": "hello-world.sh"
     }
   ]
@@ -27,7 +27,7 @@ The extensionProfiles contains the extensions that the cluster will install. The
 |name|yes|the name of the extension.  This has to exactly match the name of a folder under the extensions folder|
 |version|yes|the version of the extension.  This has to exactly match the name of the folder under the extension name folder|
 |extensionParameters|optional|extension parameters may be required by extensions.  The format of the parameters is also extension dependant.|
-|rootURL|optional|url to the root location of extensions.  The rootURL must have an extensions child folder that follows the extensions convention.  The rootURL is mainly used for testing purposes.|
+|rootURL|optional|url to the root location of extensions.  The rootURL must have an extensions child folder that follows the extensions convention.  The rootURL is mainly used for testing purposes. It must be an HTTPS URL without a query string (use urlQuery instead) and it cannot point to localhost or to a private IP address.|
 |script|optional|Used for preprovision scripts this points to the location of the script to run inside of the extension folder.|
 
 ## rootURL

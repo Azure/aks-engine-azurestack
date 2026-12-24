@@ -243,6 +243,13 @@ func (authArgs *authArgs) getClient(env *api.Environment) (armhelpers.AKSEngineC
 		if env == nil {
 			return nil, errors.New("failed to get azure stack cloud client, API model Properties.CustomCloudProfile.Environment cannot be nil")
 		}
+		// Not every command validates the api model, and these endpoints receive credentials
+		if err := helpers.ValidateEndpointURL(env.ResourceManagerEndpoint); err != nil {
+			return nil, errors.Wrap(err, "invalid ResourceManagerEndpoint")
+		}
+		if err := helpers.ValidateEndpointURL(env.ActiveDirectoryEndpoint); err != nil {
+			return nil, errors.Wrap(err, "invalid ActiveDirectoryEndpoint")
+		}
 		cc = cloud.Configuration{
 			ActiveDirectoryAuthorityHost: env.ActiveDirectoryEndpoint,
 			Services: map[cloud.ServiceName]cloud.ServiceConfiguration{

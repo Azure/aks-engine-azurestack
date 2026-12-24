@@ -11,12 +11,12 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/Azure/aks-engine-azurestack/pkg/api"
 	"github.com/Azure/aks-engine-azurestack/pkg/api/common"
@@ -1007,9 +1007,18 @@ func orchestratorSupportsExtension(rootURL, orchestrator, extensionName, version
 }
 
 func getExtensionResource(rootURL, extensionName, version, fileName, query string) ([]byte, error) {
+	if err := helpers.ValidateEndpointURL(rootURL); err != nil {
+		return nil, errors.Wrapf(err, "invalid rootURL for extension %q", extensionName)
+	}
+	for _, segment := range []string{extensionName, version, fileName} {
+		if err := helpers.ValidateExtensionPathSegment(segment); err != nil {
+			return nil, errors.Wrapf(err, "invalid URL for extension %q", extensionName)
+		}
+	}
+
 	requestURL := getExtensionURL(rootURL, extensionName, version, fileName, query)
 
-	res, err := http.Get(requestURL)
+	res, err := helpers.NewSSRFSafeHTTPClient(30 * time.Second).Get(requestURL)
 	if err != nil {
 		return nil, errors.Wrapf(err, "Unable to GET extension resource for extension: %s with version %s with filename %s at URL: %s", extensionName, version, fileName, requestURL)
 	}
