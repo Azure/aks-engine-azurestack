@@ -243,6 +243,13 @@ func (authArgs *authArgs) getClient(env *api.Environment) (armhelpers.AKSEngineC
 		if env == nil {
 			return nil, errors.New("failed to get azure stack cloud client, API model Properties.CustomCloudProfile.Environment cannot be nil")
 		}
+		// Not every command validates the api model, and these endpoints receive credentials
+		if err := helpers.ValidateEndpointURL(env.ResourceManagerEndpoint); err != nil {
+			return nil, errors.Wrap(err, "invalid ResourceManagerEndpoint")
+		}
+		if err := helpers.ValidateEndpointURL(env.ActiveDirectoryEndpoint); err != nil {
+			return nil, errors.Wrap(err, "invalid ActiveDirectoryEndpoint")
+		}
 		cc = cloud.Configuration{
 			ActiveDirectoryAuthorityHost: env.ActiveDirectoryEndpoint,
 			Services: map[cloud.ServiceName]cloud.ServiceConfiguration{
@@ -356,6 +363,22 @@ func getKubeClient(cs *api.ContainerService, interval, timeout time.Duration) (k
 		return nil, err
 	}
 	return client, nil
+}
+
+// validateOutputPathFields validates the api model fields used to name local files.
+// It has to be called before writing any file if the api model was loaded without validation.
+func validateOutputPathFields(cs *api.ContainerService) error {
+	if cs.Location != "" {
+		if err := helpers.ValidateLocationName(cs.Location); err != nil {
+			return err
+		}
+	}
+	if cs.Properties.LinuxProfile != nil && cs.Properties.LinuxProfile.AdminUsername != "" {
+		if err := helpers.ValidateLinuxUsername(cs.Properties.LinuxProfile.AdminUsername); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func writeArtifacts(outputDirectory string, cs *api.ContainerService, apiVersion string, translator *i18n.Translator) error {

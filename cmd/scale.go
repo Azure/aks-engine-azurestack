@@ -546,8 +546,7 @@ func (sc *scaleCmd) saveAPIModel() error {
 			Locale: sc.locale,
 		},
 	}
-	dir, file := filepath.Split(sc.apiModelPath)
-	return f.SaveFile(dir, file, b)
+	return f.UpdateFile(sc.apiModelPath, b)
 }
 
 func (sc *scaleCmd) vmInVMASAgentPool(vmName string, tags map[string]*string) bool {

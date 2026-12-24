@@ -328,6 +328,21 @@ func TestValidateAuthArgs(t *testing.T) {
 	}
 }
 
+func TestGetClientRejectsUnsafeEndpoints(t *testing.T) {
+	t.Parallel()
+	const safe = "https://management.local.azurestack.external/"
+	for name, env := range map[string]*api.Environment{
+		"ResourceManagerEndpoint": {ResourceManagerEndpoint: "https://169.254.169.254/", ActiveDirectoryEndpoint: safe},
+		"ActiveDirectoryEndpoint": {ResourceManagerEndpoint: safe, ActiveDirectoryEndpoint: "https://user@127.0.0.1/"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := NewGomegaWithT(t)
+			_, err := (&authArgs{RawAzureEnvironment: "AZURESTACKCLOUD"}).getClient(env)
+			g.Expect(err).To(MatchError(ContainSubstring("invalid " + name)))
+		})
+	}
+}
+
 func prepareCustomCloudProfile() (*api.ContainerService, error) {
 	const (
 		name                         = "azurestackcloud"

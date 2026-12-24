@@ -12,12 +12,37 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 
 	"github.com/Azure/aks-engine-azurestack/pkg/i18n"
+	"github.com/pkg/errors"
 	"golang.org/x/crypto/ssh"
 )
+
+var (
+	locationNameRegex  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+	linuxUsernameRegex = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$`)
+)
+
+// ValidateLocationName checks that a location is a valid Azure or Azure Stack Hub region name.
+// Locations are part of host names as well as local file names.
+func ValidateLocationName(location string) error {
+	if !locationNameRegex.MatchString(NormalizeAzureRegion(location)) {
+		return errors.Errorf("location %q is invalid. It can contain only letters, numbers, spaces, and hyphens, and it must start and end with a letter or a number", location)
+	}
+	return nil
+}
+
+// ValidateLinuxUsername checks that a Linux admin username is valid.
+// Usernames are part of remote paths as well as local file names.
+func ValidateLinuxUsername(username string) error {
+	if !linuxUsernameRegex.MatchString(username) {
+		return errors.Errorf("linuxProfile.adminUsername %q is invalid. It must contain between 1 and 64 characters, it can contain only letters, numbers, underscores, periods, and hyphens, and it cannot start with a period or a hyphen", username)
+	}
+	return nil
+}
 
 // NormalizeAzureRegion returns a normalized Azure region with white spaces removed and converted to lower case
 func NormalizeAzureRegion(name string) string {
@@ -94,6 +119,10 @@ func ShellQuote(s string) string {
 
 // CreateSaveSSH generates and stashes an SSH key pair.
 func CreateSaveSSH(username, outputDirectory string, s *i18n.Translator) (privateKey *rsa.PrivateKey, publicKeyString string, err error) {
+	if err = ValidateLinuxUsername(username); err != nil {
+		return nil, "", err
+	}
+
 	privateKey, publicKeyString, err = CreateSSH(rand.Reader, s)
 	if err != nil {
 		return nil, "", err

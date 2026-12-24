@@ -92,7 +92,7 @@ Unless otherwise specified down below, standard [cluster definition](../../docs/
 | ------------------------------- | -------- | ---------- |
 | environment                     | no       | The custom cloud type. This property should be always set to `"AzureStackCloud"`. |
 | identitySystem                  | yes      | Specifies the identity provider used by the Azure Stack Hub instance. Valid values are `"azure_ad"` (default) and `"adfs"`. |
-| portalUrl                       | yes      | The tenant portal URL. |
+| portalUrl                       | yes      | The tenant portal URL. The expected format is `https://portal.<location>.<fqdn>/`. |
 | dependenciesLocation            | no       | Specifies where to locate the dependencies required to during the provision/upgrade process. Valid values are `"public"` (default), `"china"`, `"german"` and `"usgovernment".` |
 
 ### masterProfile

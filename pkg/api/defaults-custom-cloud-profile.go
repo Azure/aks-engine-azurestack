@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -61,8 +60,8 @@ func (cs *ContainerService) SetCustomCloudProfileEnvironment() error {
 			}
 
 			if p.IsAzureStackCloud() {
-				if !strings.HasPrefix(p.CustomCloudProfile.PortalURL, fmt.Sprintf("https://portal.%s.", cs.Location)) {
-					return fmt.Errorf("portalURL needs to start with https://portal.%s. ", cs.Location)
+				if err := helpers.ValidateAzureStackPortalURL(p.CustomCloudProfile.PortalURL, cs.Location); err != nil {
+					return err
 				}
 
 				azsFQDNSuffix := getAzureStackFQDNSuffix(p.CustomCloudProfile.PortalURL, cs.Location)
@@ -71,16 +70,21 @@ func (cs *ContainerService) SetCustomCloudProfileEnvironment() error {
 				return fmt.Errorf("Non-AzureStack CustomCloudProfile MUST provide ResourceManagerEndpoint")
 			}
 
+			// The api model may have not been validated at this point
+			if err := helpers.ValidateEndpointURL(env.ResourceManagerEndpoint); err != nil {
+				return errors.Wrap(err, "invalid ResourceManagerEndpoint")
+			}
+
 			metadataURL := fmt.Sprintf("%s/metadata/endpoints?api-version=1.0", strings.TrimSuffix(env.ResourceManagerEndpoint, "/"))
 
 			// Retrieve the metadata
-			httpClient := &http.Client{
-				Timeout:   30 * time.Second,
-				Transport: http.DefaultTransport,
-			}
-			endpointsresp, err := httpClient.Get(metadataURL)
-			if err != nil || endpointsresp.StatusCode != 200 {
+			endpointsresp, err := helpers.NewSSRFSafeHTTPClient(30 * time.Second).Get(metadataURL)
+			if err != nil {
 				return fmt.Errorf("%s . apimodel invalid: failed to retrieve custom endpoints from metadataURL %s", err, metadataURL)
+			}
+			defer endpointsresp.Body.Close()
+			if endpointsresp.StatusCode != 200 {
+				return fmt.Errorf("%s . apimodel invalid: failed to retrieve custom endpoints from metadataURL %s", endpointsresp.Status, metadataURL)
 			}
 
 			body, err := io.ReadAll(endpointsresp.Body)

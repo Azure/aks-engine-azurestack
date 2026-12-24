@@ -28,7 +28,7 @@ A more detailed walk-through of `aks-engine-azurestack deploy` is in the [quicks
 |--resource-group|yes|The resource group the cluster is deployed in.|
 |--location|yes|The location to deploy to.|
 |--force-overwrite|no|Automatically overwrite any existing files in the output directory (default is false).|
-|--output-directory|no|Output directory (derived from FQDN if absent) to persist cluster configuration artifacts to.|
+|--output-directory|no|Output directory (derived from FQDN if absent) to persist cluster configuration artifacts to. Neither the directory nor the existing artifacts in it can be symbolic links.|
 |--set|no|Set values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2).|
 |--ca-certificate-path|no|Path to the CA certificate to use for Kubernetes PKI assets.|
 |--ca-private-key-path|no|Path to the CA private key to use for Kubernetes PKI assets.|
@@ -125,7 +125,7 @@ When you use a system-assigned identity configuration, you will need to submit y
 |Parameter|Required|Description|
 |-----------------|---|---|
 |--api-model|yes|Relative path to the API model (cluster definition) that declares the desired cluster configuration.|
-|--output-directory|no|Output directory (derived from FQDN if absent) to persist cluster configuration artifacts to.|
+|--output-directory|no|Output directory (derived from FQDN if absent) to persist cluster configuration artifacts to. Neither the directory nor the existing artifacts in it can be symbolic links.|
 |--set|no|Set values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2).|
 |--ca-certificate-path|no|Path to the CA certificate to use for Kubernetes PKI assets.|
 |--ca-private-key-path|no|Path to the CA private key to use for Kubernetes PKI assets.|

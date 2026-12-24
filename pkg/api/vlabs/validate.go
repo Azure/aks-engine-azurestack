@@ -5,7 +5,6 @@ package vlabs
 
 import (
 	"encoding/base64"
-	"fmt"
 	"net"
 	"net/url"
 	"regexp"
@@ -126,144 +125,14 @@ func init() {
 	proximityPlacementGroupIDRegex = regexp.MustCompile(`^/subscriptions/\S+/resourceGroups/\S+/providers/Microsoft.Compute/proximityPlacementGroups/[^/\s]+$`)
 }
 
-// isDangerousHostname checks if a hostname could lead to SSRF attacks
-// Validates against localhost, loopback IPs, metadata service IPs, and private IP ranges
-func isDangerousHostname(hostname string) bool {
-	dangerousPatterns := []string{
-		"localhost",
-		"127.0.0.1",
-		"127.0.1.2",
-		"0.0.0.0",
-		"169.254.169.254", // AWS/Azure metadata service
-		"[::1]",           // IPv6 loopback
-		"[0:0:0:0:0:0:0:1]",
-		"::1",
-	}
-
-	hostnameLower := strings.ToLower(hostname)
-
-	for _, pattern := range dangerousPatterns {
-		if hostnameLower == strings.ToLower(pattern) {
-			return true
-		}
-	}
-
-	if strings.Contains(hostnameLower, "localhost") {
-		return true
-	}
-
-	ip := net.ParseIP(hostname)
-	if ip != nil {
-		if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsPrivate() {
-			return true
-		}
-	}
-
-	if strings.HasPrefix(hostname, "0x") || strings.HasPrefix(hostname, "0") {
-		return true
-	}
-
-	// Check for decimal IP representation (e.g., 2130706433 = 127.0.0.1)
-	if num, err := strconv.ParseUint(hostname, 10, 32); err == nil {
-		// Convert decimal to IP and check if it's dangerous
-		ipBytes := []byte{
-			byte(num >> 24),
-			byte(num >> 16),
-			byte(num >> 8),
-			byte(num),
-		}
-		decimalIP := net.IP(ipBytes)
-		if decimalIP.IsLoopback() || decimalIP.IsLinkLocalUnicast() || decimalIP.IsLinkLocalMulticast() || decimalIP.IsPrivate() {
-			return true
-		}
-	}
-
-	return false
-}
-
 // containsPathTraversal checks for path traversal patterns
-// Validates against .., ../, and various URL-encoded variants
 func containsPathTraversal(path string) bool {
-	dangerousPatterns := []string{
-		"..",
-		"../",
-		"..[\\/]",
-		"%2e%2e",
-		"%2E%2E",
-		"%252e%252e",
-		"%252E%252E",
-		"..%2f",
-		"..%2F",
-		"..%5c",
-		"..%5C",
-	}
-
-	pathLower := strings.ToLower(path)
-
-	for _, pattern := range dangerousPatterns {
-		if strings.Contains(pathLower, strings.ToLower(pattern)) {
-			return true
-		}
-	}
-
-	return false
-}
-
-// decodeURLRecursively decodes a URL string until no further decoding is possible
-// Prevents bypass attacks using multiple layers of URL encoding
-func decodeURLRecursively(input string) (string, error) {
-	if input == "" {
-		return input, nil
-	}
-
-	previous := input
-	for i := 0; i < 10; i++ {
-		decoded, err := url.QueryUnescape(previous)
-		if err != nil {
-			return "", errors.Wrap(err, "failed to decode URL")
-		}
-
-		if decoded == previous {
-			return decoded, nil
-		}
-
-		previous = decoded
-	}
-
-	return previous, nil
+	return helpers.ContainsPathTraversal(path)
 }
 
 // validateURLForSSRF validates URL to prevent SSRF attacks
-// Performs recursive URL decoding, dangerous hostname detection, and path traversal checks
 func validateURLForSSRF(urlString string) error {
-	if urlString == "" {
-		return nil
-	}
-
-	decoded, err := decodeURLRecursively(urlString)
-	if err != nil {
-		return errors.Wrap(err, "failed to decode URL for validation")
-	}
-
-	parsedURL, err := url.Parse(decoded)
-	if err != nil {
-		return errors.Wrapf(err, "invalid URL format: %s", urlString)
-	}
-
-	hostname := parsedURL.Hostname()
-	if hostname == "" && parsedURL.Host != "" {
-		hostname = parsedURL.Host
-	}
-
-	if isDangerousHostname(hostname) {
-		return errors.Errorf("URL contains dangerous hostname that could lead to SSRF: %s", hostname)
-	}
-
-	if containsPathTraversal(parsedURL.Path) {
-		return errors.Errorf("URL path contains path traversal pattern: %s", parsedURL.Path)
-	}
-
-	return nil
+	return helpers.ValidateURLForSSRF(urlString)
 }
 
 // validateStringLength validates that a string is within acceptable length bounds
@@ -787,6 +656,13 @@ func (a *Properties) validateZones() error {
 }
 
 func (a *Properties) validateLinuxProfile() error {
+	// The required tag already rejects empty usernames
+	if a.LinuxProfile.AdminUsername != "" {
+		if e := helpers.ValidateLinuxUsername(a.LinuxProfile.AdminUsername); e != nil {
+			return e
+		}
+	}
+
 	var validEth0MTU bool
 	if a.LinuxProfile.Eth0MTU != 0 {
 		if a.OrchestratorProfile != nil &&
@@ -1037,6 +913,32 @@ func (a *Properties) validateExtensions() error {
 			if containsPathTraversal(extension.ExtensionParametersKeyVaultRef.SecretName) {
 				return errors.Errorf("Extension %s keyvault secret name contains path traversal pattern", extension.Name)
 			}
+		}
+		if err := validateExtensionURL(extension); err != nil {
+			return errors.Wrapf(err, "Extension %q", extension.Name)
+		}
+	}
+	return nil
+}
+
+// validateExtensionURL validates the fields that are part of the URL of the extension files
+func validateExtensionURL(extension *ExtensionProfile) error {
+	if err := helpers.ValidateExtensionPathSegment(extension.Name); err != nil {
+		return errors.Wrap(err, "name")
+	}
+	if err := helpers.ValidateExtensionPathSegment(extension.Version); err != nil {
+		return errors.Wrap(err, "version")
+	}
+	if extension.Script != "" {
+		for _, segment := range strings.Split(extension.Script, "/") {
+			if err := helpers.ValidateExtensionPathSegment(segment); err != nil {
+				return errors.Wrap(err, "script")
+			}
+		}
+	}
+	if extension.RootURL != "" {
+		if err := helpers.ValidateEndpointURL(extension.RootURL); err != nil {
+			return errors.Wrap(err, "rootURL")
 		}
 	}
 	return nil
@@ -2055,8 +1957,8 @@ func (cs *ContainerService) validateCustomCloudProfile() error {
 				return errors.New("portalURL needs to be specified when AzureStackCloud CustomCloudProfile is provided")
 			}
 
-			if !strings.HasPrefix(a.CustomCloudProfile.PortalURL, fmt.Sprintf("https://portal.%s.", cs.Location)) {
-				return errors.Errorf("portalURL needs to start with https://portal.%s. ", cs.Location)
+			if err := helpers.ValidateAzureStackPortalURL(a.CustomCloudProfile.PortalURL, cs.Location); err != nil {
+				return err
 			}
 
 			if a.CustomCloudProfile.AuthenticationMethod != "" && !(a.CustomCloudProfile.AuthenticationMethod == ClientSecretAuthMethod || a.CustomCloudProfile.AuthenticationMethod == ClientCertificateAuthMethod) {
@@ -2065,6 +1967,19 @@ func (cs *ContainerService) validateCustomCloudProfile() error {
 
 			if a.CustomCloudProfile.IdentitySystem != "" && !(a.CustomCloudProfile.IdentitySystem == AzureADIdentitySystem || a.CustomCloudProfile.IdentitySystem == ADFSIdentitySystem) {
 				return errors.Errorf("identitySystem allowed values are '%s' and '%s'", AzureADIdentitySystem, ADFSIdentitySystem)
+			}
+		}
+
+		if env := a.CustomCloudProfile.Environment; env != nil {
+			if env.ResourceManagerEndpoint != "" {
+				if err := helpers.ValidateEndpointURL(env.ResourceManagerEndpoint); err != nil {
+					return errors.Wrap(err, "customCloudProfile.environment.resourceManagerEndpoint")
+				}
+			}
+			if env.ActiveDirectoryEndpoint != "" {
+				if err := helpers.ValidateEndpointURL(env.ActiveDirectoryEndpoint); err != nil {
+					return errors.Wrap(err, "customCloudProfile.environment.activeDirectoryEndpoint")
+				}
 			}
 		}
 
@@ -2099,8 +2014,9 @@ func (cs *ContainerService) validateLocation() error {
 	}
 	if cs.Location == "" {
 		log.Warnf("No \"location\" value was specified, AKS Engine will generate an ARM template configuration valid for regions in public cloud only")
+		return nil
 	}
-	return nil
+	return helpers.ValidateLocationName(cs.Location)
 }
 
 func (cs *ContainerService) validateProperties() error {
